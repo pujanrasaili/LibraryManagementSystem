@@ -4,25 +4,25 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-public class DatabaseConnection {
+public final class DatabaseConnection {
 
     private static DatabaseConnection instance;
-    private Connection connection;
-
-    private static final String URL      = "jdbc:mysql://localhost:3306/library_db";
-    private static final String USER     = "root";
-    private static final String PASSWORD = "***REMOVED***";
+    private final Connection connection;
 
     private DatabaseConnection() {
+        String url = requireEnvironmentVariable("LIBRARY_DB_URL");
+        String user = requireEnvironmentVariable("LIBRARY_DB_USER");
+        String password = requireEnvironmentVariable("LIBRARY_DB_PASSWORD");
+
         try {
-            connection = DriverManager.getConnection(URL, USER, PASSWORD);
-            System.out.println("✅ Database connected successfully.");
+            connection = DriverManager.getConnection(url, user, password);
         } catch (SQLException e) {
-            System.out.println("❌ Connection failed: " + e.getMessage());
+            throw new DatabaseException(
+                    "Unable to connect to the library database.", e);
         }
     }
 
-    public static DatabaseConnection getInstance() {
+    public static synchronized DatabaseConnection getInstance() {
         if (instance == null) {
             instance = new DatabaseConnection();
         }
@@ -31,5 +31,16 @@ public class DatabaseConnection {
 
     public Connection getConnection() {
         return connection;
+    }
+
+    private static String requireEnvironmentVariable(String name) {
+        String value = System.getenv(name);
+
+        if (value == null || value.isBlank()) {
+            throw new DatabaseException(
+                    "Missing required environment variable: " + name);
+        }
+
+        return value;
     }
 }
