@@ -36,19 +36,11 @@ public class Member {
     public void setJoinDate(LocalDate joinDate) { this.joinDate = joinDate; }
 
     public int getLoanDays() {
-        return switch (memberType) {
-            case "Faculty" -> 30;
-            case "Public"  -> 7;
-            default        -> 14; // Student
-        };
+        return LoanPolicy.loanDays(memberType);
     }
 
     public double getFinePerDay() {
-        return switch (memberType) {
-            case "Faculty" -> 3.0;
-            case "Public"  -> 10.0;
-            default        -> 5.0; // Student
-        };
+        return LoanPolicy.finePerDay(memberType);
     }
 
     @Override

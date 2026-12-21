@@ -8,7 +8,7 @@ import com.library.db.DatabaseConnection;
 
 import java.sql.*;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
+import com.library.model.LoanPolicy;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -74,17 +74,8 @@ public class TransactionDAO {
             LocalDate returnDate = LocalDate.now();
 
             // Calculate fine
-            double fine = 0;
-            double finePerDay = switch (memberType) {
-                case "Faculty" -> 3.0;
-                case "Public"  -> 10.0;
-                default        -> 5.0;
-            };
-
-            if (returnDate.isAfter(dueDate)) {
-                long daysLate = ChronoUnit.DAYS.between(dueDate, returnDate);
-                fine = daysLate * finePerDay;
-            }
+            double fine = LoanPolicy.calculateFine(
+                    memberType, dueDate, returnDate);
 
             // Update transaction
             PreparedStatement update = conn.prepareStatement(
