@@ -10,16 +10,20 @@ public final class DatabaseConnection {
     private final Connection connection;
 
     private DatabaseConnection() {
-        String url = requireEnvironmentVariable("LIBRARY_DB_URL");
-        String user = requireEnvironmentVariable("LIBRARY_DB_USER");
-        String password = requireEnvironmentVariable("LIBRARY_DB_PASSWORD");
-
         try {
-            connection = DriverManager.getConnection(url, user, password);
+            connection = openConnection();
         } catch (SQLException e) {
             throw new DatabaseException(
                     "Unable to connect to the library database.", e);
         }
+    }
+
+    public static Connection openConnection() throws SQLException {
+        String url = requireEnvironmentVariable("LIBRARY_DB_URL");
+        String user = requireEnvironmentVariable("LIBRARY_DB_USER");
+        String password = requireEnvironmentVariable("LIBRARY_DB_PASSWORD");
+
+        return DriverManager.getConnection(url, user, password);
     }
 
     public static synchronized DatabaseConnection getInstance() {
