@@ -232,7 +232,7 @@ public class TransactionDAO {
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Error fetching transactions: " + e.getMessage());
+            throw new DatabaseException("Unable to load borrowings.", e);
         }
         return list;
     }
@@ -263,7 +263,7 @@ public class TransactionDAO {
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Error fetching overdue: " + e.getMessage());
+            throw new DatabaseException("Unable to load overdue books.", e);
         }
         return list;
     }
@@ -296,7 +296,7 @@ public class TransactionDAO {
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Error fetching history: " + e.getMessage());
+            throw new DatabaseException("Unable to load member history.", e);
         }
         return list;
     }
@@ -324,7 +324,7 @@ public class TransactionDAO {
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Error fetching fines: " + e.getMessage());
+            throw new DatabaseException("Unable to load fines.", e);
         }
         return list;
     }
@@ -351,7 +351,7 @@ public class TransactionDAO {
                 if (rs.next()) return rs.getInt(1);
             }
         } catch (SQLException e) {
-            System.out.println("Error: " + e.getMessage());
+            throw new DatabaseException("Unable to load borrowing statistics.", e);
         }
         return 0;
     }
@@ -364,7 +364,7 @@ public class TransactionDAO {
                 if (rs.next()) return rs.getInt(1);
             }
         } catch (SQLException e) {
-            System.out.println("Error: " + e.getMessage());
+            throw new DatabaseException("Unable to load borrowing statistics.", e);
         }
         return 0;
     }

@@ -116,7 +116,7 @@ public class BookDAO {
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Error fetching books: " + e.getMessage());
+            throw new DatabaseException("Unable to load books.", e);
         }
         return books;
     }
@@ -149,7 +149,7 @@ public class BookDAO {
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Error searching books: " + e.getMessage());
+            throw new DatabaseException("Unable to search books.", e);
         }
         return books;
     }
@@ -173,7 +173,7 @@ public class BookDAO {
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Error fetching book: " + e.getMessage());
+            throw new DatabaseException("Unable to load book.", e);
         }
         return null;
     }
@@ -185,7 +185,7 @@ public class BookDAO {
                 if (rs.next()) return rs.getInt(1);
             }
         } catch (SQLException e) {
-            System.out.println("Error: " + e.getMessage());
+            throw new DatabaseException("Unable to count books.", e);
         }
         return 0;
     }

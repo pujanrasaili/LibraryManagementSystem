@@ -90,7 +90,7 @@ public class MemberDAO {
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Error fetching members: " + e.getMessage());
+            throw new DatabaseException("Unable to load members.", e);
         }
         return members;
     }
@@ -114,7 +114,7 @@ public class MemberDAO {
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Error fetching member: " + e.getMessage());
+            throw new DatabaseException("Unable to load member.", e);
         }
         return null;
     }
@@ -142,7 +142,7 @@ public class MemberDAO {
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Error searching members: " + e.getMessage());
+            throw new DatabaseException("Unable to search members.", e);
         }
         return members;
     }
@@ -154,7 +154,7 @@ public class MemberDAO {
                 if (rs.next()) return rs.getInt(1);
             }
         } catch (SQLException e) {
-            System.out.println("Error: " + e.getMessage());
+            throw new DatabaseException("Unable to count members.", e);
         }
         return 0;
     }
