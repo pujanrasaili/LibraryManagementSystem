@@ -1,5 +1,6 @@
 package com.library.controller;
 
+import com.library.db.DatabaseException;
 import com.library.dao.BookDAO;
 import com.library.dao.MemberDAO;
 import com.library.dao.TransactionDAO;
@@ -376,6 +377,8 @@ public class Main extends Application {
                 addBtn.setText("➕  Add Book");
                 addBtn.setStyle("-fx-background-color:#15803D;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                 refreshBooks(table);
+            } catch (DatabaseException ex) {
+                setStatus(status, ex.getMessage(), false);
             } catch (Exception ex) {
                 setStatus(status, "⚠  Fill all fields correctly.", false);
             }
@@ -394,17 +397,23 @@ public class Main extends Application {
                 addBtn.setStyle("-fx-background-color:#B45309;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                 addBtn.setOnAction(ev -> {
                     try {
-                        sel.setIsbn(isbnF.getText().trim());
-                        sel.setTitle(titleF.getText().trim());
-                        sel.setAuthor(authF.getText().trim());
-                        sel.setCategory(catF.getText().trim());
-                        sel.setTotalCopies(Integer.parseInt(copF.getText().trim()));
-                        bookDAO.updateBook(sel);
+                        Book updated = new Book(
+                                sel.getBookId(),
+                                isbnF.getText().trim(),
+                                titleF.getText().trim(),
+                                authF.getText().trim(),
+                                catF.getText().trim(),
+                                Integer.parseInt(copF.getText().trim()),
+                                sel.getAvailableCopies());
+
+                        bookDAO.updateBook(updated);
                         setStatus(status, "✅  Book updated successfully!", true);
                         isbnF.clear(); titleF.clear(); authF.clear(); catF.clear(); copF.clear();
                         addBtn.setText("➕  Add Book");
                         addBtn.setStyle("-fx-background-color:#15803D;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                         refreshBooks(table);
+                    } catch (DatabaseException ex) {
+                        setStatus(status, ex.getMessage(), false);
                     } catch (Exception ex) {
                         setStatus(status, "⚠  Fill all fields correctly.", false);
                     }
@@ -424,8 +433,14 @@ public class Main extends Application {
                 Alert a = new Alert(Alert.AlertType.CONFIRMATION,
                         "Delete '" + sel.getTitle() + "'?", ButtonType.YES, ButtonType.NO);
                 a.showAndWait().ifPresent(r -> {
-                    if (r == ButtonType.YES) { bookDAO.deleteBook(sel.getBookId());
-                        setStatus(status, "✅  Book deleted.", true); refreshBooks(table); }
+                    if (r == ButtonType.YES) {
+                        try {
+                            bookDAO.deleteBook(sel.getBookId());
+                            setStatus(status, "✅  Book deleted.", true); refreshBooks(table);
+                        } catch (DatabaseException ex) {
+                            setStatus(status, ex.getMessage(), false);
+                        }
+                    }
                 });
             } else setStatus(status, "⚠  Select a book first.", false);
         });
@@ -504,6 +519,8 @@ public class Main extends Application {
                 addBtn.setText("➕  Register");
                 addBtn.setStyle("-fx-background-color:#15803D;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                 refreshMembers(table);
+            } catch (DatabaseException ex) {
+                setStatus(status, ex.getMessage(), false);
             } catch (Exception ex) {
                 setStatus(status, "⚠  Fill all fields.", false);
             }
@@ -521,16 +538,22 @@ public class Main extends Application {
                 addBtn.setStyle("-fx-background-color:#0D9488;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                 addBtn.setOnAction(ev -> {
                     try {
-                        sel.setName(nameF.getText().trim());
-                        sel.setEmail(emailF.getText().trim());
-                        sel.setPhone(phoneF.getText().trim());
-                        sel.setMemberType(typeBox.getValue());
-                        memberDAO.updateMember(sel);
+                        Member updated = new Member(
+                                sel.getMemberId(),
+                                nameF.getText().trim(),
+                                emailF.getText().trim(),
+                                phoneF.getText().trim(),
+                                typeBox.getValue(),
+                                sel.getJoinDate());
+
+                        memberDAO.updateMember(updated);
                         setStatus(status, "✅  Member updated successfully!", true);
                         nameF.clear(); emailF.clear(); phoneF.clear();
                         addBtn.setText("➕  Register");
                         addBtn.setStyle("-fx-background-color:#15803D;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                         refreshMembers(table);
+                    } catch (DatabaseException ex) {
+                        setStatus(status, ex.getMessage(), false);
                     } catch (Exception ex) {
                         setStatus(status, "⚠  Fill all fields correctly.", false);
                     }
@@ -554,8 +577,14 @@ public class Main extends Application {
                 Alert a = new Alert(Alert.AlertType.CONFIRMATION,
                         "Delete '" + sel.getName() + "'?", ButtonType.YES, ButtonType.NO);
                 a.showAndWait().ifPresent(r -> {
-                    if (r == ButtonType.YES) { memberDAO.deleteMember(sel.getMemberId());
-                        setStatus(status, "✅  Member deleted.", true); refreshMembers(table); }
+                    if (r == ButtonType.YES) {
+                        try {
+                            memberDAO.deleteMember(sel.getMemberId());
+                            setStatus(status, "✅  Member deleted.", true); refreshMembers(table);
+                        } catch (DatabaseException ex) {
+                            setStatus(status, ex.getMessage(), false);
+                        }
+                    }
                 });
             } else setStatus(status, "⚠  Select a member first.", false);
         });
@@ -732,9 +761,13 @@ public class Main extends Application {
         paidBtn.setOnAction(e -> {
             Fine sel = table.getSelectionModel().getSelectedItem();
             if (sel != null) {
-                transactionDAO.markFinePaid(sel.getFineId());
-                setStatus(status, "✅  Fine marked as paid!", true);
-                table.setItems(FXCollections.observableArrayList(transactionDAO.getUnpaidFines()));
+                try {
+                    transactionDAO.markFinePaid(sel.getFineId());
+                    setStatus(status, "✅  Fine marked as paid!", true);
+                    table.setItems(FXCollections.observableArrayList(transactionDAO.getUnpaidFines()));
+                } catch (DatabaseException ex) {
+                    setStatus(status, ex.getMessage(), false);
+                }
             } else setStatus(status, "⚠  Select a fine first.", false);
         });
 

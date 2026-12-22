@@ -1,5 +1,6 @@
 package com.library.dao;
 
+import com.library.db.DatabaseException;
 import com.library.model.Book;
 import com.library.model.Member;
 import com.library.model.Fine;
@@ -203,6 +204,9 @@ class DaoQueriesTest {
 
         transactions.markFinePaid(fines.get(0).getFineId());
 
+        assertThrows(DatabaseException.class,
+                () -> transactions.markFinePaid(fines.get(0).getFineId()));
+
         assertTrue(transactions.getUnpaidFines().isEmpty());
     }
 
@@ -248,4 +252,99 @@ class DaoQueriesTest {
 
         assertFalse(connection.isClosed());
     }
+
+
+    @Test
+    void failedBookInsertPropagatesDatabaseException()
+            throws SQLException {
+
+        try (Statement statement = connection.createStatement()) {
+            statement.execute(
+                    "ALTER TABLE books ADD CONSTRAINT reject_title "
+                    + "CHECK (title <> 'Java Basics')");
+        }
+
+        assertThrows(DatabaseException.class, this::createBook);
+        assertEquals(0, books.getTotalBooks());
+    }
+
+    @Test
+    void failedMemberInsertPropagatesDatabaseException()
+            throws SQLException {
+
+        try (Statement statement = connection.createStatement()) {
+            statement.execute(
+                    "ALTER TABLE members ADD CONSTRAINT reject_name "
+                    + "CHECK (name <> 'Test Student')");
+        }
+
+        assertThrows(DatabaseException.class, this::createMember);
+        assertEquals(0, members.getTotalMembers());
+    }
+
+    @Test
+    void missingBookMutationsAreRejected() {
+        Book missing = new Book(
+                999, "123", "Missing", "Author",
+                "Reference", 1, 1);
+
+        assertThrows(DatabaseException.class,
+                () -> books.updateBook(missing));
+
+        assertThrows(DatabaseException.class,
+                () -> books.deleteBook(999));
+
+        assertThrows(DatabaseException.class,
+                () -> books.updateAvailableCopies(999, 1));
+    }
+
+    @Test
+    void missingMemberMutationsAreRejected() {
+        Member missing = new Member(
+                999, "Missing", "missing@example.com",
+                "1234567890", "Student", TODAY);
+
+        assertThrows(DatabaseException.class,
+                () -> members.updateMember(missing));
+
+        assertThrows(DatabaseException.class,
+                () -> members.deleteMember(999));
+    }
+
+    @Test
+    void cannotDeleteBookWithBorrowingRecords() {
+        Book book = createBook();
+        Member member = createMember();
+
+        assertTrue(transactions.issueBook(
+                book.getBookId(), member.getMemberId()));
+
+        assertThrows(DatabaseException.class,
+                () -> books.deleteBook(book.getBookId()));
+
+        assertNotNull(books.getBookById(book.getBookId()));
+        assertEquals(1, transactions.getActiveBorrowingsCount());
+    }
+
+    @Test
+    void cannotDeleteMemberWithBorrowingRecords() {
+        Book book = createBook();
+        Member member = createMember();
+
+        assertTrue(transactions.issueBook(
+                book.getBookId(), member.getMemberId()));
+
+        assertThrows(DatabaseException.class,
+                () -> members.deleteMember(member.getMemberId()));
+
+        assertNotNull(members.getMemberById(member.getMemberId()));
+        assertEquals(1, transactions.getActiveBorrowingsCount());
+    }
+
+    @Test
+    void nonexistentFineCannotBeMarkedPaid() {
+        assertThrows(DatabaseException.class,
+                () -> transactions.markFinePaid(999));
+    }
+
 }

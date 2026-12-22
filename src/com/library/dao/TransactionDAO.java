@@ -332,12 +332,14 @@ public class TransactionDAO {
     public void markFinePaid(int fineId) {
         try {
             try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE fines SET paid='true' WHERE fine_id=?")) {
+                    "UPDATE fines SET paid='true' WHERE fine_id=? AND paid='false'")) {
                 ps.setInt(1, fineId);
-                ps.executeUpdate();
+                if (ps.executeUpdate() != 1) {
+                    throw new DatabaseException("Fine not found or already paid.");
+                }
             }
         } catch (SQLException e) {
-            System.out.println("Error marking fine paid: " + e.getMessage());
+            throw new DatabaseException("Unable to mark fine as paid.", e);
         }
     }
 

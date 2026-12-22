@@ -1,6 +1,7 @@
 package com.library.dao;
 
 import com.library.db.DatabaseConnection;
+import com.library.db.DatabaseException;
 import com.library.model.Member;
 
 import java.sql.*;
@@ -27,10 +28,12 @@ public class MemberDAO {
                 ps.setString(3, member.getPhone());
                 ps.setString(4, member.getMemberType());
                 ps.setDate(5, Date.valueOf(member.getJoinDate()));
-                ps.executeUpdate();
+                if (ps.executeUpdate() != 1) {
+                    throw new DatabaseException("No member was registered.");
+                }
             }
         } catch (SQLException e) {
-            System.out.println("Error adding member: " + e.getMessage());
+            throw new DatabaseException("Unable to register member.", e);
         }
     }
 
@@ -43,10 +46,12 @@ public class MemberDAO {
                 ps.setString(3, member.getPhone());
                 ps.setString(4, member.getMemberType());
                 ps.setInt(5, member.getMemberId());
-                ps.executeUpdate();
+                if (ps.executeUpdate() != 1) {
+                    throw new DatabaseException("No member was updated.");
+                }
             }
         } catch (SQLException e) {
-            System.out.println("Error updating member: " + e.getMessage());
+            throw new DatabaseException("Unable to update member.", e);
         }
     }
 
@@ -55,10 +60,12 @@ public class MemberDAO {
             try (PreparedStatement ps = conn.prepareStatement(
                     "DELETE FROM members WHERE member_id=?")) {
                 ps.setInt(1, memberId);
-                ps.executeUpdate();
+                if (ps.executeUpdate() != 1) {
+                    throw new DatabaseException("Member no longer exists.");
+                }
             }
         } catch (SQLException e) {
-            System.out.println("Error deleting member: " + e.getMessage());
+            throw new DatabaseException("Unable to delete member. Related borrowing records may exist.", e);
         }
     }
 

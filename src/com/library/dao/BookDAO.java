@@ -2,6 +2,7 @@ package com.library.dao;
 
 import com.library.model.Book;
 import com.library.db.DatabaseConnection;
+import com.library.db.DatabaseException;
 
 import java.sql.*;
 import java.util.ArrayList;
@@ -28,10 +29,12 @@ public class BookDAO {
                 ps.setString(4, book.getCategory());
                 ps.setInt(5, book.getTotalCopies());
                 ps.setInt(6, book.getAvailableCopies());
-                ps.executeUpdate();
+                if (ps.executeUpdate() != 1) {
+                    throw new DatabaseException("No book was added.");
+                }
             }
         } catch (SQLException e) {
-            System.out.println("Error adding book: " + e.getMessage());
+            throw new DatabaseException("Unable to add book.", e);
         }
     }
 
@@ -46,10 +49,12 @@ public class BookDAO {
                 ps.setInt(5, book.getTotalCopies());
                 ps.setInt(6, book.getAvailableCopies());
                 ps.setInt(7, book.getBookId());
-                ps.executeUpdate();
+                if (ps.executeUpdate() != 1) {
+                    throw new DatabaseException("No book was updated.");
+                }
             }
         } catch (SQLException e) {
-            System.out.println("Error updating book: " + e.getMessage());
+            throw new DatabaseException("Unable to update book.", e);
         }
     }
 
@@ -58,10 +63,12 @@ public class BookDAO {
             String sql = "DELETE FROM books WHERE book_id=?";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setInt(1, bookId);
-                ps.executeUpdate();
+                if (ps.executeUpdate() != 1) {
+                    throw new DatabaseException("Book no longer exists.");
+                }
             }
         } catch (SQLException e) {
-            System.out.println("Error deleting book: " + e.getMessage());
+            throw new DatabaseException("Unable to delete book. Related borrowing records may exist.", e);
         }
     }
 
@@ -127,10 +134,12 @@ public class BookDAO {
                     "UPDATE books SET available_copies=? WHERE book_id=?")) {
                 ps.setInt(1, copies);
                 ps.setInt(2, bookId);
-                ps.executeUpdate();
+                if (ps.executeUpdate() != 1) {
+                    throw new DatabaseException("No book stock was updated.");
+                }
             }
         } catch (SQLException e) {
-            System.out.println("Error updating copies: " + e.getMessage());
+            throw new DatabaseException("Unable to update book stock.", e);
         }
     }
 
