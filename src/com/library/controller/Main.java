@@ -389,6 +389,8 @@ public class Main extends Application {
             }
         });
 
+        var createAction = addBtn.getOnAction();
+
         editBtn.setOnAction(e -> {
             Book sel = table.getSelectionModel().getSelectedItem();
             if (sel != null) {
@@ -412,6 +414,7 @@ public class Main extends Application {
                                 sel.getAvailableCopies());
 
                         bookDAO.updateBook(updated);
+                        addBtn.setOnAction(createAction);
                         setStatus(status, "✅  Book updated successfully!", true);
                         isbnF.clear(); titleF.clear(); authF.clear(); catF.clear(); copF.clear();
                         addBtn.setText("➕  Add Book");
@@ -531,10 +534,14 @@ public class Main extends Application {
                 refreshMembers(table);
             } catch (DatabaseException ex) {
                 setStatus(status, ex.getMessage(), false);
+            } catch (IllegalArgumentException ex) {
+                setStatus(status, ex.getMessage(), false);
             } catch (Exception ex) {
                 setStatus(status, "⚠  Fill all fields.", false);
             }
         });
+
+        var createAction = addBtn.getOnAction();
 
         editBtn.setOnAction(e -> {
             Member sel = table.getSelectionModel().getSelectedItem();
@@ -557,12 +564,15 @@ public class Main extends Application {
                                 sel.getJoinDate());
 
                         memberDAO.updateMember(updated);
+                        addBtn.setOnAction(createAction);
                         setStatus(status, "✅  Member updated successfully!", true);
                         nameF.clear(); emailF.clear(); phoneF.clear();
                         addBtn.setText("➕  Register");
                         addBtn.setStyle("-fx-background-color:#15803D;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                         refreshMembers(table);
                     } catch (DatabaseException ex) {
+                        setStatus(status, ex.getMessage(), false);
+                    } catch (IllegalArgumentException ex) {
                         setStatus(status, ex.getMessage(), false);
                     } catch (Exception ex) {
                         setStatus(status, "⚠  Fill all fields correctly.", false);
