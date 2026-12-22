@@ -1,5 +1,7 @@
 package com.library.controller;
 
+import com.library.db.DatabaseConnection;
+
 import com.library.db.DatabaseException;
 import com.library.dao.BookDAO;
 import com.library.dao.MemberDAO;
@@ -43,6 +45,15 @@ public class Main extends Application {
         stage.setTitle("Digital Library Management System");
         stage.setMaximized(true);
         showLoginScreen();
+    }
+
+    @Override
+    public void stop() {
+        try {
+            DatabaseConnection.closeSharedConnection();
+        } catch (DatabaseException ex) {
+            System.err.println(ex.getMessage());
+        }
     }
 
     private void showLoginScreen() {

@@ -9,13 +9,13 @@ public final class DatabaseConnection {
     private static DatabaseConnection instance;
     private final Connection connection;
 
-    private DatabaseConnection() {
-        try {
-            connection = openConnection();
-        } catch (SQLException e) {
-            throw new DatabaseException(
-                    "Unable to connect to the library database.", e);
-        }
+    @FunctionalInterface
+    interface ConnectionFactory {
+        Connection open() throws SQLException;
+    }
+
+    private DatabaseConnection(Connection connection) {
+        this.connection = connection;
     }
 
     public static Connection openConnection() throws SQLException {
@@ -26,15 +26,41 @@ public final class DatabaseConnection {
         return DriverManager.getConnection(url, user, password);
     }
 
-    public static synchronized DatabaseConnection getInstance() {
+    public static DatabaseConnection getInstance() {
+        return getInstance(DatabaseConnection::openConnection);
+    }
+
+    static synchronized DatabaseConnection getInstance(
+            ConnectionFactory factory) {
+
         if (instance == null) {
-            instance = new DatabaseConnection();
+            try {
+                instance = new DatabaseConnection(factory.open());
+            } catch (SQLException e) {
+                throw new DatabaseException(
+                        "Unable to connect to the library database.", e);
+            }
         }
+
         return instance;
     }
 
     public Connection getConnection() {
         return connection;
+    }
+
+    public static synchronized void closeSharedConnection() {
+        if (instance == null) {
+            return;
+        }
+
+        try {
+            instance.connection.close();
+            instance = null;
+        } catch (SQLException e) {
+            throw new DatabaseException(
+                    "Unable to close the library database connection.", e);
+        }
     }
 
     private static String requireEnvironmentVariable(String name) {
