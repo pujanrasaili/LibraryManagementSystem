@@ -1,5 +1,7 @@
 package com.library.controller;
 
+import java.util.List;
+
 import com.library.db.DatabaseConnection;
 
 import com.library.db.DatabaseException;
@@ -291,7 +293,7 @@ public class Main extends Application {
 
         TableView<Transaction> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPrefHeight(260);
 
         TableColumn<Transaction,Integer> txIdCol = new TableColumn<>("TX ID");
@@ -304,7 +306,7 @@ public class Main extends Application {
         borrowCol.setCellValueFactory(new PropertyValueFactory<>("borrowDate"));
         TableColumn<Transaction,String> dueCol = new TableColumn<>("Due Date");
         dueCol.setCellValueFactory(new PropertyValueFactory<>("dueDate"));
-        table.getColumns().addAll(txIdCol, bookCol, memberCol, borrowCol, dueCol, statusCol());
+        table.getColumns().addAll(List.of(txIdCol, bookCol, memberCol, borrowCol, dueCol, statusCol()));
         table.setItems(FXCollections.observableArrayList(transactionDAO.getActiveTransactions()));
 
         VBox layout = new VBox(16, cards, alertBox, policyRow, recentTitle, table);
@@ -357,7 +359,7 @@ public class Main extends Application {
 
         TableView<Book> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(table, Priority.ALWAYS);
 
         TableColumn<Book,Integer> idCol = new TableColumn<>("ID");
@@ -374,7 +376,7 @@ public class Main extends Application {
         totCol.setCellValueFactory(new PropertyValueFactory<>("totalCopies")); totCol.setPrefWidth(65);
         TableColumn<Book,Integer> avCol = new TableColumn<>("Available");
         avCol.setCellValueFactory(new PropertyValueFactory<>("availableCopies")); avCol.setPrefWidth(85);
-        table.getColumns().addAll(idCol, isbnCol, titleCol, authCol, catCol, totCol, avCol);
+        table.getColumns().addAll(List.of(idCol, isbnCol, titleCol, authCol, catCol, totCol, avCol));
         refreshBooks(table);
 
         addBtn.setOnAction(e -> {
@@ -515,7 +517,7 @@ public class Main extends Application {
 
         TableView<Member> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(table, Priority.ALWAYS);
 
         TableColumn<Member,Integer> idCol = new TableColumn<>("ID");
@@ -530,7 +532,7 @@ public class Main extends Application {
         typeCol.setCellValueFactory(new PropertyValueFactory<>("memberType")); typeCol.setPrefWidth(90);
         TableColumn<Member,String> dateCol = new TableColumn<>("Join Date");
         dateCol.setCellValueFactory(new PropertyValueFactory<>("joinDate")); dateCol.setPrefWidth(110);
-        table.getColumns().addAll(idCol, nameCol, emailCol, phoneCol, typeCol, dateCol);
+        table.getColumns().addAll(List.of(idCol, nameCol, emailCol, phoneCol, typeCol, dateCol));
         refreshMembers(table);
 
         addBtn.setOnAction(e -> {
@@ -678,7 +680,7 @@ public class Main extends Application {
         Label activeTitle = sectionHeader("📋  Currently Borrowed Books");
         TableView<Transaction> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPrefHeight(300);
         TableColumn<Transaction,Integer> txIdCol = new TableColumn<>("TX ID");
         txIdCol.setCellValueFactory(new PropertyValueFactory<>("transactionId")); txIdCol.setPrefWidth(70);
@@ -690,7 +692,7 @@ public class Main extends Application {
         borCol.setCellValueFactory(new PropertyValueFactory<>("borrowDate"));
         TableColumn<Transaction,String> dueCol = new TableColumn<>("Due Date");
         dueCol.setCellValueFactory(new PropertyValueFactory<>("dueDate"));
-        table.getColumns().addAll(txIdCol, bookCol, memCol, borCol, dueCol, statusCol());
+        table.getColumns().addAll(List.of(txIdCol, bookCol, memCol, borCol, dueCol, statusCol()));
         table.setItems(FXCollections.observableArrayList(transactionDAO.getActiveTransactions()));
 
         VBox layout = new VBox(16, formCard, activeTitle, table);
@@ -730,7 +732,7 @@ public class Main extends Application {
         Label activeTitle = sectionHeader("📋  Click a Row to Select Transaction");
         TableView<Transaction> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPrefHeight(380);
         TableColumn<Transaction,Integer> txIdCol = new TableColumn<>("TX ID");
         txIdCol.setCellValueFactory(new PropertyValueFactory<>("transactionId")); txIdCol.setPrefWidth(70);
@@ -742,7 +744,7 @@ public class Main extends Application {
         borCol.setCellValueFactory(new PropertyValueFactory<>("borrowDate"));
         TableColumn<Transaction,String> dueCol = new TableColumn<>("Due Date");
         dueCol.setCellValueFactory(new PropertyValueFactory<>("dueDate"));
-        table.getColumns().addAll(txIdCol, bookCol, memCol, borCol, dueCol, statusCol());
+        table.getColumns().addAll(List.of(txIdCol, bookCol, memCol, borCol, dueCol, statusCol()));
         table.setItems(FXCollections.observableArrayList(transactionDAO.getActiveTransactions()));
         table.setOnMouseClicked(e -> {
             Transaction sel = table.getSelectionModel().getSelectedItem();
@@ -771,7 +773,7 @@ public class Main extends Application {
 
         TableView<Fine> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(table, Priority.ALWAYS);
         TableColumn<Fine,Integer> fineIdCol = new TableColumn<>("Fine ID");
         fineIdCol.setCellValueFactory(new PropertyValueFactory<>("fineId")); fineIdCol.setPrefWidth(75);
@@ -785,7 +787,7 @@ public class Main extends Application {
         amtCol.setCellValueFactory(new PropertyValueFactory<>("amount")); amtCol.setPrefWidth(110);
         TableColumn<Fine,String> paidCol = new TableColumn<>("Paid");
         paidCol.setCellValueFactory(new PropertyValueFactory<>("paid")); paidCol.setPrefWidth(80);
-        table.getColumns().addAll(fineIdCol, txCol2, memCol, bookCol, amtCol, paidCol);
+        table.getColumns().addAll(List.of(fineIdCol, txCol2, memCol, bookCol, amtCol, paidCol));
         table.setItems(FXCollections.observableArrayList(transactionDAO.getUnpaidFines()));
 
         refreshBtn.setOnAction(e -> table.setItems(FXCollections.observableArrayList(transactionDAO.getUnpaidFines())));
@@ -818,7 +820,7 @@ public class Main extends Application {
         overdueTitle.setTextFill(Color.web("#B91C1C"));
         TableView<Transaction> overdueTable = new TableView<>();
         overdueTable.setStyle("-fx-background-color:white;");
-        overdueTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        overdueTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         overdueTable.setPrefHeight(200);
         TableColumn<Transaction,Integer> ovTxCol = new TableColumn<>("TX ID");
         ovTxCol.setCellValueFactory(new PropertyValueFactory<>("transactionId")); ovTxCol.setPrefWidth(70);
@@ -828,7 +830,7 @@ public class Main extends Application {
         ovMemCol.setCellValueFactory(new PropertyValueFactory<>("memberName"));
         TableColumn<Transaction,String> ovDueCol = new TableColumn<>("Due Date");
         ovDueCol.setCellValueFactory(new PropertyValueFactory<>("dueDate"));
-        overdueTable.getColumns().addAll(ovTxCol, ovBookCol, ovMemCol, ovDueCol, daysOverdueCol());
+        overdueTable.getColumns().addAll(List.of(ovTxCol, ovBookCol, ovMemCol, ovDueCol, daysOverdueCol()));
         overdueTable.setItems(FXCollections.observableArrayList(transactionDAO.getOverdueTransactions()));
 
         Label invTitle = new Label("📚  Book Inventory");
@@ -836,7 +838,7 @@ public class Main extends Application {
         invTitle.setTextFill(Color.web("#0D1B6E"));
         TableView<Book> invTable = new TableView<>();
         invTable.setStyle("-fx-background-color:white;");
-        invTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        invTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         invTable.setPrefHeight(220);
         TableColumn<Book,Integer> invIdCol = new TableColumn<>("ID");
         invIdCol.setCellValueFactory(new PropertyValueFactory<>("bookId")); invIdCol.setPrefWidth(55);
@@ -850,7 +852,7 @@ public class Main extends Application {
         invTotCol.setCellValueFactory(new PropertyValueFactory<>("totalCopies")); invTotCol.setPrefWidth(65);
         TableColumn<Book,Integer> invAvCol = new TableColumn<>("Available");
         invAvCol.setCellValueFactory(new PropertyValueFactory<>("availableCopies")); invAvCol.setPrefWidth(85);
-        invTable.getColumns().addAll(invIdCol, invTitleCol, invAuthCol, invCatCol, invTotCol, invAvCol);
+        invTable.getColumns().addAll(List.of(invIdCol, invTitleCol, invAuthCol, invCatCol, invTotCol, invAvCol));
         invTable.setItems(FXCollections.observableArrayList(bookDAO.getAllBooks()));
 
         Label memTitle = new Label("👥  All Members");
@@ -858,7 +860,7 @@ public class Main extends Application {
         memTitle.setTextFill(Color.web("#0D1B6E"));
         TableView<Member> memTable = new TableView<>();
         memTable.setStyle("-fx-background-color:white;");
-        memTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        memTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         memTable.setPrefHeight(200);
         TableColumn<Member,Integer> mIdCol = new TableColumn<>("ID");
         mIdCol.setCellValueFactory(new PropertyValueFactory<>("memberId")); mIdCol.setPrefWidth(55);
@@ -870,7 +872,7 @@ public class Main extends Application {
         mTyCol.setCellValueFactory(new PropertyValueFactory<>("memberType")); mTyCol.setPrefWidth(90);
         TableColumn<Member,String> mDtCol = new TableColumn<>("Join Date");
         mDtCol.setCellValueFactory(new PropertyValueFactory<>("joinDate")); mDtCol.setPrefWidth(110);
-        memTable.getColumns().addAll(mIdCol, mNmCol, mEmCol, mTyCol, mDtCol);
+        memTable.getColumns().addAll(List.of(mIdCol, mNmCol, mEmCol, mTyCol, mDtCol));
         memTable.setItems(FXCollections.observableArrayList(memberDAO.getAllMembers()));
 
         VBox layout = new VBox(14, title, overdueTitle, overdueTable, invTitle, invTable, memTitle, memTable);
@@ -888,7 +890,7 @@ public class Main extends Application {
         title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 15));
         title.setTextFill(Color.web("#0D1B6E"));
         TableView<Transaction> table = new TableView<>();
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(table, Priority.ALWAYS);
         TableColumn<Transaction,Integer> txIdCol = new TableColumn<>("TX ID");
         txIdCol.setCellValueFactory(new PropertyValueFactory<>("transactionId")); txIdCol.setPrefWidth(70);
@@ -902,7 +904,7 @@ public class Main extends Application {
         retCol.setCellValueFactory(new PropertyValueFactory<>("returnDate"));
         TableColumn<Transaction,String> stCol = new TableColumn<>("Status");
         stCol.setCellValueFactory(new PropertyValueFactory<>("status"));
-        table.getColumns().addAll(txIdCol, bookCol, borCol, dueCol, retCol, stCol);
+        table.getColumns().addAll(List.of(txIdCol, bookCol, borCol, dueCol, retCol, stCol));
         table.setItems(FXCollections.observableArrayList(transactionDAO.getMemberHistory(member.getMemberId())));
         VBox layout = new VBox(14, title, table);
         layout.setPadding(new Insets(20));
