@@ -215,19 +215,21 @@ public class TransactionDAO {
                             "JOIN members m ON t.member_id = m.member_id " +
                             "WHERE t.status = 'BORROWED' " +
                             "ORDER BY t.due_date ASC";
-            ResultSet rs = conn.createStatement().executeQuery(sql);
-            while (rs.next()) {
-                list.add(new Transaction(
-                        rs.getInt("transaction_id"),
-                        rs.getInt("book_id"),
-                        rs.getInt("member_id"),
-                        rs.getString("title"),
-                        rs.getString("name"),
-                        rs.getDate("borrow_date").toLocalDate(),
-                        rs.getDate("due_date").toLocalDate(),
-                        null,
-                        rs.getString("status")
-                ));
+            try (Statement statement = conn.createStatement();
+                 ResultSet rs = statement.executeQuery(sql)) {
+                while (rs.next()) {
+                    list.add(new Transaction(
+                            rs.getInt("transaction_id"),
+                            rs.getInt("book_id"),
+                            rs.getInt("member_id"),
+                            rs.getString("title"),
+                            rs.getString("name"),
+                            rs.getDate("borrow_date").toLocalDate(),
+                            rs.getDate("due_date").toLocalDate(),
+                            null,
+                            rs.getString("status")
+                    ));
+                }
             }
         } catch (SQLException e) {
             System.out.println("Error fetching transactions: " + e.getMessage());
@@ -244,19 +246,21 @@ public class TransactionDAO {
                             "JOIN members m ON t.member_id = m.member_id " +
                             "WHERE t.status = 'BORROWED' AND t.due_date < CURDATE() " +
                             "ORDER BY t.due_date ASC";
-            ResultSet rs = conn.createStatement().executeQuery(sql);
-            while (rs.next()) {
-                list.add(new Transaction(
-                        rs.getInt("transaction_id"),
-                        rs.getInt("book_id"),
-                        rs.getInt("member_id"),
-                        rs.getString("title"),
-                        rs.getString("name"),
-                        rs.getDate("borrow_date").toLocalDate(),
-                        rs.getDate("due_date").toLocalDate(),
-                        null,
-                        rs.getString("status")
-                ));
+            try (Statement statement = conn.createStatement();
+                 ResultSet rs = statement.executeQuery(sql)) {
+                while (rs.next()) {
+                    list.add(new Transaction(
+                            rs.getInt("transaction_id"),
+                            rs.getInt("book_id"),
+                            rs.getInt("member_id"),
+                            rs.getString("title"),
+                            rs.getString("name"),
+                            rs.getDate("borrow_date").toLocalDate(),
+                            rs.getDate("due_date").toLocalDate(),
+                            null,
+                            rs.getString("status")
+                    ));
+                }
             }
         } catch (SQLException e) {
             System.out.println("Error fetching overdue: " + e.getMessage());
@@ -272,22 +276,24 @@ public class TransactionDAO {
                             "JOIN books b ON t.book_id = b.book_id " +
                             "JOIN members m ON t.member_id = m.member_id " +
                             "WHERE t.member_id=? ORDER BY t.borrow_date DESC";
-            PreparedStatement ps = conn.prepareStatement(sql);
-            ps.setInt(1, memberId);
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                list.add(new Transaction(
-                        rs.getInt("transaction_id"),
-                        rs.getInt("book_id"),
-                        rs.getInt("member_id"),
-                        rs.getString("title"),
-                        rs.getString("name"),
-                        rs.getDate("borrow_date").toLocalDate(),
-                        rs.getDate("due_date").toLocalDate(),
-                        rs.getDate("return_date") != null ?
-                                rs.getDate("return_date").toLocalDate() : null,
-                        rs.getString("status")
-                ));
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, memberId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        list.add(new Transaction(
+                                rs.getInt("transaction_id"),
+                                rs.getInt("book_id"),
+                                rs.getInt("member_id"),
+                                rs.getString("title"),
+                                rs.getString("name"),
+                                rs.getDate("borrow_date").toLocalDate(),
+                                rs.getDate("due_date").toLocalDate(),
+                                rs.getDate("return_date") != null ?
+                                        rs.getDate("return_date").toLocalDate() : null,
+                                rs.getString("status")
+                        ));
+                    }
+                }
             }
         } catch (SQLException e) {
             System.out.println("Error fetching history: " + e.getMessage());
@@ -304,16 +310,18 @@ public class TransactionDAO {
                             "JOIN members m ON t.member_id = m.member_id " +
                             "JOIN books b ON t.book_id = b.book_id " +
                             "WHERE f.paid = 'false'";
-            ResultSet rs = conn.createStatement().executeQuery(sql);
-            while (rs.next()) {
-                list.add(new Fine(
-                        rs.getInt("fine_id"),
-                        rs.getInt("transaction_id"),
-                        rs.getString("name"),
-                        rs.getString("title"),
-                        rs.getDouble("amount"),
-                        rs.getString("paid")
-                ));
+            try (Statement statement = conn.createStatement();
+                 ResultSet rs = statement.executeQuery(sql)) {
+                while (rs.next()) {
+                    list.add(new Fine(
+                            rs.getInt("fine_id"),
+                            rs.getInt("transaction_id"),
+                            rs.getString("name"),
+                            rs.getString("title"),
+                            rs.getDouble("amount"),
+                            rs.getString("paid")
+                    ));
+                }
             }
         } catch (SQLException e) {
             System.out.println("Error fetching fines: " + e.getMessage());
@@ -323,10 +331,11 @@ public class TransactionDAO {
 
     public void markFinePaid(int fineId) {
         try {
-            PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE fines SET paid='true' WHERE fine_id=?");
-            ps.setInt(1, fineId);
-            ps.executeUpdate();
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE fines SET paid='true' WHERE fine_id=?")) {
+                ps.setInt(1, fineId);
+                ps.executeUpdate();
+            }
         } catch (SQLException e) {
             System.out.println("Error marking fine paid: " + e.getMessage());
         }
@@ -334,9 +343,11 @@ public class TransactionDAO {
 
     public int getActiveBorrowingsCount() {
         try {
-            ResultSet rs = conn.createStatement().executeQuery(
-                    "SELECT COUNT(*) FROM transactions WHERE status='BORROWED'");
-            if (rs.next()) return rs.getInt(1);
+            try (Statement statement = conn.createStatement();
+                 ResultSet rs = statement.executeQuery(
+                    "SELECT COUNT(*) FROM transactions WHERE status='BORROWED'")) {
+                if (rs.next()) return rs.getInt(1);
+            }
         } catch (SQLException e) {
             System.out.println("Error: " + e.getMessage());
         }
@@ -345,9 +356,11 @@ public class TransactionDAO {
 
     public int getOverdueCount() {
         try {
-            ResultSet rs = conn.createStatement().executeQuery(
-                    "SELECT COUNT(*) FROM transactions WHERE status='BORROWED' AND due_date < CURDATE()");
-            if (rs.next()) return rs.getInt(1);
+            try (Statement statement = conn.createStatement();
+                 ResultSet rs = statement.executeQuery(
+                    "SELECT COUNT(*) FROM transactions WHERE status='BORROWED' AND due_date < CURDATE()")) {
+                if (rs.next()) return rs.getInt(1);
+            }
         } catch (SQLException e) {
             System.out.println("Error: " + e.getMessage());
         }
