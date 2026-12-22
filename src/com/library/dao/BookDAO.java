@@ -20,6 +20,16 @@ public class BookDAO {
     }
 
     public void addBook(Book book) {
+        if (book.getTotalCopies() < 0) {
+            throw new IllegalArgumentException(
+                    "Total copies cannot be negative.");
+        }
+
+        if (book.getAvailableCopies() != book.getTotalCopies()) {
+            throw new IllegalArgumentException(
+                    "All copies of a new book must be available.");
+        }
+
         try {
             String sql = "INSERT INTO books (isbn, title, author, category, total_copies, available_copies) VALUES (?,?,?,?,?,?)";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -39,18 +49,30 @@ public class BookDAO {
     }
 
     public void updateBook(Book book) {
+        if (book.getTotalCopies() < 0) {
+            throw new IllegalArgumentException(
+                    "Total copies cannot be negative.");
+        }
+
         try {
-            String sql = "UPDATE books SET isbn=?, title=?, author=?, category=?, total_copies=?, available_copies=? WHERE book_id=?";
+            String sql = "UPDATE books SET isbn=?, title=?, author=?, category=?, "
+                    + "available_copies=available_copies+(?-total_copies), "
+                    + "total_copies=? WHERE book_id=? "
+                    + "AND available_copies>=0 "
+                    + "AND available_copies<=total_copies "
+                    + "AND ?>=total_copies-available_copies";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, book.getIsbn());
                 ps.setString(2, book.getTitle());
                 ps.setString(3, book.getAuthor());
                 ps.setString(4, book.getCategory());
                 ps.setInt(5, book.getTotalCopies());
-                ps.setInt(6, book.getAvailableCopies());
+                ps.setInt(6, book.getTotalCopies());
                 ps.setInt(7, book.getBookId());
+                ps.setInt(8, book.getTotalCopies());
                 if (ps.executeUpdate() != 1) {
-                    throw new DatabaseException("No book was updated.");
+                    throw new DatabaseException(
+                            "Book cannot be updated. Check stock and borrowed copies.");
                 }
             }
         } catch (SQLException e) {
@@ -126,21 +148,6 @@ public class BookDAO {
             System.out.println("Error searching books: " + e.getMessage());
         }
         return books;
-    }
-
-    public void updateAvailableCopies(int bookId, int copies) {
-        try {
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE books SET available_copies=? WHERE book_id=?")) {
-                ps.setInt(1, copies);
-                ps.setInt(2, bookId);
-                if (ps.executeUpdate() != 1) {
-                    throw new DatabaseException("No book stock was updated.");
-                }
-            }
-        } catch (SQLException e) {
-            throw new DatabaseException("Unable to update book stock.", e);
-        }
     }
 
     public Book getBookById(int bookId) {

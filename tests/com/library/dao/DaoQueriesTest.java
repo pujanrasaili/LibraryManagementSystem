@@ -104,7 +104,8 @@ class DaoQueriesTest {
         assertEquals("Advanced Java",
                 books.getBookById(book.getBookId()).getTitle());
 
-        books.updateAvailableCopies(book.getBookId(), 1);
+        book.setTotalCopies(1);
+        books.updateBook(book);
 
         assertEquals(1,
                 books.getBookById(book.getBookId()).getAvailableCopies());
@@ -294,8 +295,6 @@ class DaoQueriesTest {
         assertThrows(DatabaseException.class,
                 () -> books.deleteBook(999));
 
-        assertThrows(DatabaseException.class,
-                () -> books.updateAvailableCopies(999, 1));
     }
 
     @Test
@@ -345,6 +344,149 @@ class DaoQueriesTest {
     void nonexistentFineCannotBeMarkedPaid() {
         assertThrows(DatabaseException.class,
                 () -> transactions.markFinePaid(999));
+    }
+
+
+
+    @Test
+    void rejectsNegativeInitialStock() {
+        Book invalid = new Book(
+                0, "123", "Invalid", "Author",
+                "Reference", -1, -1);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> books.addBook(invalid));
+        assertEquals(0, books.getTotalBooks());
+    }
+
+    @Test
+    void rejectsUnavailableCopiesForNewBook() {
+        Book invalid = new Book(
+                0, "123", "Invalid", "Author",
+                "Reference", 3, 2);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> books.addBook(invalid));
+        assertEquals(0, books.getTotalBooks());
+    }
+
+    @Test
+    void allowsZeroStockWithoutAllowingBorrowing() {
+        books.addBook(new Book(
+                0, "123", "Out of Stock", "Author",
+                "Reference", 0, 0));
+
+        Book book = books.getAllBooks().get(0);
+        Member member = createMember();
+
+        assertEquals(0, book.getAvailableCopies());
+        assertFalse(transactions.issueBook(
+                book.getBookId(), member.getMemberId()));
+    }
+
+    @Test
+    void rejectsNegativeStockUpdate() {
+        Book book = createBook();
+        book.setTotalCopies(-1);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> books.updateBook(book));
+
+        assertEquals(2,
+                books.getBookById(book.getBookId()).getTotalCopies());
+    }
+
+    @Test
+    void increasingCapacityPreservesBorrowedCopies() {
+        Book book = createBook();
+        Member member = createMember();
+
+        assertTrue(transactions.issueBook(
+                book.getBookId(), member.getMemberId()));
+
+        book.setTotalCopies(4);
+        books.updateBook(book);
+
+        Book result = books.getBookById(book.getBookId());
+
+        assertEquals(4, result.getTotalCopies());
+        assertEquals(3, result.getAvailableCopies());
+    }
+
+    @Test
+    void reducingCapacityToBorrowedCountIsAllowed() {
+        Book book = createBook();
+        Member member = createMember();
+
+        assertTrue(transactions.issueBook(
+                book.getBookId(), member.getMemberId()));
+
+        book.setTotalCopies(1);
+        books.updateBook(book);
+
+        Book result = books.getBookById(book.getBookId());
+
+        assertEquals(1, result.getTotalCopies());
+        assertEquals(0, result.getAvailableCopies());
+    }
+
+    @Test
+    void reducingCapacityBelowBorrowedCountIsRejected() {
+        Book book = createBook();
+        Member member = createMember();
+
+        assertTrue(transactions.issueBook(
+                book.getBookId(), member.getMemberId()));
+
+        book.setTotalCopies(0);
+
+        assertThrows(DatabaseException.class,
+                () -> books.updateBook(book));
+
+        Book result = books.getBookById(book.getBookId());
+
+        assertEquals(2, result.getTotalCopies());
+        assertEquals(1, result.getAvailableCopies());
+    }
+
+    @Test
+    void editingStaleBookCannotOverwriteAvailableStock() {
+        Book staleBook = createBook();
+        Member member = createMember();
+
+        assertTrue(transactions.issueBook(
+                staleBook.getBookId(), member.getMemberId()));
+
+        staleBook.setTitle("Updated Title");
+        books.updateBook(staleBook);
+
+        Book result = books.getBookById(staleBook.getBookId());
+
+        assertEquals("Updated Title", result.getTitle());
+        assertEquals(1, result.getAvailableCopies());
+    }
+
+    @Test
+    void returningBookAfterCapacityChangeRestoresCorrectStock() {
+        Book book = createBook();
+        Member member = createMember();
+
+        assertTrue(transactions.issueBook(
+                book.getBookId(), member.getMemberId()));
+
+        book.setTotalCopies(5);
+        books.updateBook(book);
+
+        int transactionId = transactions.getActiveTransactions()
+                .get(0).getTransactionId();
+
+        assertEquals(0.0,
+                transactions.returnBook(transactionId), 0.001);
+
+        Book result = books.getBookById(book.getBookId());
+
+        assertEquals(5, result.getTotalCopies());
+        assertEquals(5, result.getAvailableCopies());
     }
 
 }

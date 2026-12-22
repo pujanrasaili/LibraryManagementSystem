@@ -379,6 +379,11 @@ public class Main extends Application {
                 refreshBooks(table);
             } catch (DatabaseException ex) {
                 setStatus(status, ex.getMessage(), false);
+            } catch (IllegalArgumentException ex) {
+                String message = ex instanceof NumberFormatException
+                        ? "Copies must be a whole number."
+                        : ex.getMessage();
+                setStatus(status, message, false);
             } catch (Exception ex) {
                 setStatus(status, "⚠  Fill all fields correctly.", false);
             }
@@ -414,6 +419,11 @@ public class Main extends Application {
                         refreshBooks(table);
                     } catch (DatabaseException ex) {
                         setStatus(status, ex.getMessage(), false);
+                    } catch (IllegalArgumentException ex) {
+                        String message = ex instanceof NumberFormatException
+                                ? "Copies must be a whole number."
+                                : ex.getMessage();
+                        setStatus(status, message, false);
                     } catch (Exception ex) {
                         setStatus(status, "⚠  Fill all fields correctly.", false);
                     }
