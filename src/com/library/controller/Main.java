@@ -1,5 +1,10 @@
 package com.library.controller;
 
+import java.util.List;
+
+import com.library.db.DatabaseConnection;
+
+import com.library.db.DatabaseException;
 import com.library.dao.BookDAO;
 import com.library.dao.MemberDAO;
 import com.library.dao.TransactionDAO;
@@ -42,6 +47,15 @@ public class Main extends Application {
         stage.setTitle("Digital Library Management System");
         stage.setMaximized(true);
         showLoginScreen();
+    }
+
+    @Override
+    public void stop() {
+        try {
+            DatabaseConnection.closeSharedConnection();
+        } catch (DatabaseException ex) {
+            System.err.println(ex.getMessage());
+        }
     }
 
     private void showLoginScreen() {
@@ -146,10 +160,19 @@ public class Main extends Application {
         HBox.setHgrow(rightPanel, Priority.ALWAYS);
         root.getChildren().addAll(leftPanel, rightPanel);
 
-        Scene scene = new Scene(root, 1000, 650);
-        primaryStage.setScene(scene);
-        primaryStage.show();
-        javafx.application.Platform.runLater(() -> primaryStage.setMaximized(true));
+        showScreen(root);
+    }
+
+    private void showScreen(javafx.scene.Parent root) {
+        if (primaryStage.getScene() == null) {
+            primaryStage.setScene(new Scene(root, 1200, 750));
+            primaryStage.show();
+
+            javafx.application.Platform.runLater(
+                    () -> primaryStage.setMaximized(true));
+        } else {
+            primaryStage.getScene().setRoot(root);
+        }
     }
 
     private void showMainApp() {
@@ -226,20 +249,46 @@ public class Main extends Application {
         root.setTop(topBar);
         root.setCenter(content);
 
-        dashBtn.setOnAction(e -> { setActive(dashBtn); pageTitle.setText("Dashboard"); content.getChildren().setAll(buildDashboard()); });
-        booksBtn.setOnAction(e -> { setActive(booksBtn); pageTitle.setText("Book Management"); content.getChildren().setAll(buildBooksPage()); });
-        membersBtn.setOnAction(e -> { setActive(membersBtn); pageTitle.setText("Member Management"); content.getChildren().setAll(buildMembersPage()); });
-        issueBtn.setOnAction(e -> { setActive(issueBtn); pageTitle.setText("Issue Book"); content.getChildren().setAll(buildIssuePage()); });
-        returnBtn.setOnAction(e -> { setActive(returnBtn); pageTitle.setText("Return Book"); content.getChildren().setAll(buildReturnPage()); });
-        finesBtn.setOnAction(e -> { setActive(finesBtn); pageTitle.setText("Fine Management"); content.getChildren().setAll(buildFinesPage()); });
-        reportsBtn.setOnAction(e -> { setActive(reportsBtn); pageTitle.setText("Reports"); content.getChildren().setAll(buildReportsPage()); });
+        dashBtn.setOnAction(e -> { setActive(dashBtn); pageTitle.setText("Dashboard"); showPage(content, this::buildDashboard); });
+        booksBtn.setOnAction(e -> { setActive(booksBtn); pageTitle.setText("Book Management"); showPage(content, this::buildBooksPage); });
+        membersBtn.setOnAction(e -> { setActive(membersBtn); pageTitle.setText("Member Management"); showPage(content, this::buildMembersPage); });
+        issueBtn.setOnAction(e -> { setActive(issueBtn); pageTitle.setText("Issue Book"); showPage(content, this::buildIssuePage); });
+        returnBtn.setOnAction(e -> { setActive(returnBtn); pageTitle.setText("Return Book"); showPage(content, this::buildReturnPage); });
+        finesBtn.setOnAction(e -> { setActive(finesBtn); pageTitle.setText("Fine Management"); showPage(content, this::buildFinesPage); });
+        reportsBtn.setOnAction(e -> { setActive(reportsBtn); pageTitle.setText("Reports"); showPage(content, this::buildReportsPage); });
 
         setActive(dashBtn);
-        content.getChildren().setAll(buildDashboard());
+        showPage(content, this::buildDashboard);
 
-        Scene scene = new Scene(root, 1200, 750);
-        primaryStage.setScene(scene);
-        primaryStage.setMaximized(true);
+        showScreen(root);
+    }
+
+    private void showPage(
+            StackPane content,
+            java.util.function.Supplier<ScrollPane> builder) {
+        try {
+            content.getChildren().setAll(builder.get());
+        } catch (DatabaseException ex) {
+            Label error = new Label(ex.getMessage() + " Please try again.");
+            error.setWrapText(true);
+            error.setStyle("-fx-text-fill:#DC2626;");
+            content.getChildren().setAll(error);
+        }
+    }
+
+    private <T> void loadRows(
+            TableView<T> table,
+            java.util.function.Supplier<List<T>> query) {
+        try {
+            table.setItems(FXCollections.observableArrayList(query.get()));
+            table.setPlaceholder(new Label("No records found."));
+        } catch (DatabaseException ex) {
+            table.setItems(FXCollections.observableArrayList());
+            Label error = new Label(ex.getMessage() + " Please try again.");
+            error.setWrapText(true);
+            error.setStyle("-fx-text-fill:#DC2626;");
+            table.setPlaceholder(error);
+        }
     }
 
     private ScrollPane buildDashboard() {
@@ -279,7 +328,7 @@ public class Main extends Application {
 
         TableView<Transaction> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPrefHeight(260);
 
         TableColumn<Transaction,Integer> txIdCol = new TableColumn<>("TX ID");
@@ -292,8 +341,8 @@ public class Main extends Application {
         borrowCol.setCellValueFactory(new PropertyValueFactory<>("borrowDate"));
         TableColumn<Transaction,String> dueCol = new TableColumn<>("Due Date");
         dueCol.setCellValueFactory(new PropertyValueFactory<>("dueDate"));
-        table.getColumns().addAll(txIdCol, bookCol, memberCol, borrowCol, dueCol, statusCol());
-        table.setItems(FXCollections.observableArrayList(transactionDAO.getActiveTransactions()));
+        table.getColumns().addAll(List.of(txIdCol, bookCol, memberCol, borrowCol, dueCol, statusCol()));
+        loadRows(table, () -> transactionDAO.getActiveTransactions());
 
         VBox layout = new VBox(16, cards, alertBox, policyRow, recentTitle, table);
         layout.setPadding(new Insets(24));
@@ -345,7 +394,7 @@ public class Main extends Application {
 
         TableView<Book> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(table, Priority.ALWAYS);
 
         TableColumn<Book,Integer> idCol = new TableColumn<>("ID");
@@ -362,7 +411,7 @@ public class Main extends Application {
         totCol.setCellValueFactory(new PropertyValueFactory<>("totalCopies")); totCol.setPrefWidth(65);
         TableColumn<Book,Integer> avCol = new TableColumn<>("Available");
         avCol.setCellValueFactory(new PropertyValueFactory<>("availableCopies")); avCol.setPrefWidth(85);
-        table.getColumns().addAll(idCol, isbnCol, titleCol, authCol, catCol, totCol, avCol);
+        table.getColumns().addAll(List.of(idCol, isbnCol, titleCol, authCol, catCol, totCol, avCol));
         refreshBooks(table);
 
         addBtn.setOnAction(e -> {
@@ -376,10 +425,19 @@ public class Main extends Application {
                 addBtn.setText("➕  Add Book");
                 addBtn.setStyle("-fx-background-color:#15803D;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                 refreshBooks(table);
+            } catch (DatabaseException ex) {
+                setStatus(status, ex.getMessage(), false);
+            } catch (IllegalArgumentException ex) {
+                String message = ex instanceof NumberFormatException
+                        ? "Copies must be a whole number."
+                        : ex.getMessage();
+                setStatus(status, message, false);
             } catch (Exception ex) {
                 setStatus(status, "⚠  Fill all fields correctly.", false);
             }
         });
+
+        var createAction = addBtn.getOnAction();
 
         editBtn.setOnAction(e -> {
             Book sel = table.getSelectionModel().getSelectedItem();
@@ -394,17 +452,29 @@ public class Main extends Application {
                 addBtn.setStyle("-fx-background-color:#B45309;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                 addBtn.setOnAction(ev -> {
                     try {
-                        sel.setIsbn(isbnF.getText().trim());
-                        sel.setTitle(titleF.getText().trim());
-                        sel.setAuthor(authF.getText().trim());
-                        sel.setCategory(catF.getText().trim());
-                        sel.setTotalCopies(Integer.parseInt(copF.getText().trim()));
-                        bookDAO.updateBook(sel);
+                        Book updated = new Book(
+                                sel.getBookId(),
+                                isbnF.getText().trim(),
+                                titleF.getText().trim(),
+                                authF.getText().trim(),
+                                catF.getText().trim(),
+                                Integer.parseInt(copF.getText().trim()),
+                                sel.getAvailableCopies());
+
+                        bookDAO.updateBook(updated);
+                        addBtn.setOnAction(createAction);
                         setStatus(status, "✅  Book updated successfully!", true);
                         isbnF.clear(); titleF.clear(); authF.clear(); catF.clear(); copF.clear();
                         addBtn.setText("➕  Add Book");
                         addBtn.setStyle("-fx-background-color:#15803D;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                         refreshBooks(table);
+                    } catch (DatabaseException ex) {
+                        setStatus(status, ex.getMessage(), false);
+                    } catch (IllegalArgumentException ex) {
+                        String message = ex instanceof NumberFormatException
+                                ? "Copies must be a whole number."
+                                : ex.getMessage();
+                        setStatus(status, message, false);
                     } catch (Exception ex) {
                         setStatus(status, "⚠  Fill all fields correctly.", false);
                     }
@@ -414,8 +484,7 @@ public class Main extends Application {
 
         searchBtn.setOnAction(e -> {
             if (!searchF.getText().trim().isEmpty())
-                table.setItems(FXCollections.observableArrayList(
-                        bookDAO.searchBooks(searchF.getText().trim(), filterBox.getValue())));
+                loadRows(table, () -> bookDAO.searchBooks(searchF.getText().trim(), filterBox.getValue()));
         });
         showAllBtn.setOnAction(e -> refreshBooks(table));
         deleteBtn.setOnAction(e -> {
@@ -424,8 +493,14 @@ public class Main extends Application {
                 Alert a = new Alert(Alert.AlertType.CONFIRMATION,
                         "Delete '" + sel.getTitle() + "'?", ButtonType.YES, ButtonType.NO);
                 a.showAndWait().ifPresent(r -> {
-                    if (r == ButtonType.YES) { bookDAO.deleteBook(sel.getBookId());
-                        setStatus(status, "✅  Book deleted.", true); refreshBooks(table); }
+                    if (r == ButtonType.YES) {
+                        try {
+                            bookDAO.deleteBook(sel.getBookId());
+                            setStatus(status, "✅  Book deleted.", true); refreshBooks(table);
+                        } catch (DatabaseException ex) {
+                            setStatus(status, ex.getMessage(), false);
+                        }
+                    }
                 });
             } else setStatus(status, "⚠  Select a book first.", false);
         });
@@ -476,7 +551,7 @@ public class Main extends Application {
 
         TableView<Member> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(table, Priority.ALWAYS);
 
         TableColumn<Member,Integer> idCol = new TableColumn<>("ID");
@@ -491,7 +566,7 @@ public class Main extends Application {
         typeCol.setCellValueFactory(new PropertyValueFactory<>("memberType")); typeCol.setPrefWidth(90);
         TableColumn<Member,String> dateCol = new TableColumn<>("Join Date");
         dateCol.setCellValueFactory(new PropertyValueFactory<>("joinDate")); dateCol.setPrefWidth(110);
-        table.getColumns().addAll(idCol, nameCol, emailCol, phoneCol, typeCol, dateCol);
+        table.getColumns().addAll(List.of(idCol, nameCol, emailCol, phoneCol, typeCol, dateCol));
         refreshMembers(table);
 
         addBtn.setOnAction(e -> {
@@ -504,10 +579,16 @@ public class Main extends Application {
                 addBtn.setText("➕  Register");
                 addBtn.setStyle("-fx-background-color:#15803D;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                 refreshMembers(table);
+            } catch (DatabaseException ex) {
+                setStatus(status, ex.getMessage(), false);
+            } catch (IllegalArgumentException ex) {
+                setStatus(status, ex.getMessage(), false);
             } catch (Exception ex) {
                 setStatus(status, "⚠  Fill all fields.", false);
             }
         });
+
+        var createAction = addBtn.getOnAction();
 
         editBtn.setOnAction(e -> {
             Member sel = table.getSelectionModel().getSelectedItem();
@@ -521,16 +602,25 @@ public class Main extends Application {
                 addBtn.setStyle("-fx-background-color:#0D9488;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                 addBtn.setOnAction(ev -> {
                     try {
-                        sel.setName(nameF.getText().trim());
-                        sel.setEmail(emailF.getText().trim());
-                        sel.setPhone(phoneF.getText().trim());
-                        sel.setMemberType(typeBox.getValue());
-                        memberDAO.updateMember(sel);
+                        Member updated = new Member(
+                                sel.getMemberId(),
+                                nameF.getText().trim(),
+                                emailF.getText().trim(),
+                                phoneF.getText().trim(),
+                                typeBox.getValue(),
+                                sel.getJoinDate());
+
+                        memberDAO.updateMember(updated);
+                        addBtn.setOnAction(createAction);
                         setStatus(status, "✅  Member updated successfully!", true);
                         nameF.clear(); emailF.clear(); phoneF.clear();
                         addBtn.setText("➕  Register");
                         addBtn.setStyle("-fx-background-color:#15803D;-fx-text-fill:white;-fx-font-size:13px;-fx-font-weight:bold;-fx-background-radius:8;-fx-cursor:hand;-fx-padding:0 18px;");
                         refreshMembers(table);
+                    } catch (DatabaseException ex) {
+                        setStatus(status, ex.getMessage(), false);
+                    } catch (IllegalArgumentException ex) {
+                        setStatus(status, ex.getMessage(), false);
                     } catch (Exception ex) {
                         setStatus(status, "⚠  Fill all fields correctly.", false);
                     }
@@ -540,7 +630,7 @@ public class Main extends Application {
 
         searchBtn.setOnAction(e -> {
             if (!searchF.getText().trim().isEmpty())
-                table.setItems(FXCollections.observableArrayList(memberDAO.searchMembers(searchF.getText().trim())));
+                loadRows(table, () -> memberDAO.searchMembers(searchF.getText().trim()));
         });
         showAllBtn.setOnAction(e -> refreshMembers(table));
         historyBtn.setOnAction(e -> {
@@ -554,8 +644,14 @@ public class Main extends Application {
                 Alert a = new Alert(Alert.AlertType.CONFIRMATION,
                         "Delete '" + sel.getName() + "'?", ButtonType.YES, ButtonType.NO);
                 a.showAndWait().ifPresent(r -> {
-                    if (r == ButtonType.YES) { memberDAO.deleteMember(sel.getMemberId());
-                        setStatus(status, "✅  Member deleted.", true); refreshMembers(table); }
+                    if (r == ButtonType.YES) {
+                        try {
+                            memberDAO.deleteMember(sel.getMemberId());
+                            setStatus(status, "✅  Member deleted.", true); refreshMembers(table);
+                        } catch (DatabaseException ex) {
+                            setStatus(status, ex.getMessage(), false);
+                        }
+                    }
                 });
             } else setStatus(status, "⚠  Select a member first.", false);
         });
@@ -582,13 +678,21 @@ public class Main extends Application {
             try {
                 Book b = bookDAO.getBookById(Integer.parseInt(bookIdF.getText().trim()));
                 bookInfo.setText(b != null ? "📖  " + b.getTitle() + "  —  " + b.getAuthor() + "  |  Available: " + b.getAvailableCopies() : "❌  Book not found.");
-            } catch (Exception ignored) { bookInfo.setText(""); }
+            } catch (DatabaseException ex) {
+                bookInfo.setText(ex.getMessage());
+            } catch (NumberFormatException ignored) {
+                bookInfo.setText("");
+            }
         });
         memberIdF.setOnKeyReleased(e -> {
             try {
                 Member m = memberDAO.getMemberById(Integer.parseInt(memberIdF.getText().trim()));
                 memberInfo.setText(m != null ? "👤  " + m.getName() + "  |  " + m.getMemberType() + "  |  Loan: " + m.getLoanDays() + " days  |  Fine: £" + m.getFinePerDay() + "/day" : "❌  Member not found.");
-            } catch (Exception ignored) { memberInfo.setText(""); }
+            } catch (DatabaseException ex) {
+                memberInfo.setText(ex.getMessage());
+            } catch (NumberFormatException ignored) {
+                memberInfo.setText("");
+            }
         });
 
         GridPane form = new GridPane();
@@ -600,25 +704,25 @@ public class Main extends Application {
         form.add(issueBtn,           1, 4);
         VBox formCard = pageCard(formTitle, form, status);
 
+        TableView<Transaction> table = new TableView<>();
+
         issueBtn.setOnAction(e -> {
             try {
                 int bookId = Integer.parseInt(bookIdF.getText().trim());
                 int memId  = Integer.parseInt(memberIdF.getText().trim());
                 boolean ok = transactionDAO.issueBook(bookId, memId);
                 if (ok) {
-                    Member m = memberDAO.getMemberById(memId);
-                    String due = LocalDate.now().plusDays(m != null ? m.getLoanDays() : 14).toString();
-                    setStatus(status, "✅  Book issued! Due: " + due, true);
+                    setStatus(status, "Book issued successfully. Due date recorded.", true);
                     bookIdF.clear(); memberIdF.clear();
                     bookInfo.setText(""); memberInfo.setText("");
+                    loadRows(table, () -> transactionDAO.getActiveTransactions());
                 } else setStatus(status, "⚠  Book unavailable or member not found.", false);
             } catch (Exception ex) { setStatus(status, "⚠  Enter valid Book ID and Member ID.", false); }
         });
 
         Label activeTitle = sectionHeader("📋  Currently Borrowed Books");
-        TableView<Transaction> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPrefHeight(300);
         TableColumn<Transaction,Integer> txIdCol = new TableColumn<>("TX ID");
         txIdCol.setCellValueFactory(new PropertyValueFactory<>("transactionId")); txIdCol.setPrefWidth(70);
@@ -630,8 +734,8 @@ public class Main extends Application {
         borCol.setCellValueFactory(new PropertyValueFactory<>("borrowDate"));
         TableColumn<Transaction,String> dueCol = new TableColumn<>("Due Date");
         dueCol.setCellValueFactory(new PropertyValueFactory<>("dueDate"));
-        table.getColumns().addAll(txIdCol, bookCol, memCol, borCol, dueCol, statusCol());
-        table.setItems(FXCollections.observableArrayList(transactionDAO.getActiveTransactions()));
+        table.getColumns().addAll(List.of(txIdCol, bookCol, memCol, borCol, dueCol, statusCol()));
+        loadRows(table, () -> transactionDAO.getActiveTransactions());
 
         VBox layout = new VBox(16, formCard, activeTitle, table);
         layout.setPadding(new Insets(24));
@@ -656,6 +760,8 @@ public class Main extends Application {
         form.add(returnBtn,      1, 2);
         VBox formCard = pageCard(formTitle, form, status);
 
+        TableView<Transaction> table = new TableView<>();
+
         returnBtn.setOnAction(e -> {
             try {
                 int txId    = Integer.parseInt(txIdF.getText().trim());
@@ -664,13 +770,15 @@ public class Main extends Application {
                 else if (fine > 0) setStatus(status, "✅  Returned. Fine: £" + fine + " — Collect from member!", false);
                 else setStatus(status, "✅  Returned. No fine charged.", true);
                 txIdF.clear(); txInfo.setText("");
+                if (fine >= 0) {
+                    loadRows(table, () -> transactionDAO.getActiveTransactions());
+                }
             } catch (Exception ex) { setStatus(status, "⚠  Enter valid Transaction ID.", false); }
         });
 
         Label activeTitle = sectionHeader("📋  Click a Row to Select Transaction");
-        TableView<Transaction> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPrefHeight(380);
         TableColumn<Transaction,Integer> txIdCol = new TableColumn<>("TX ID");
         txIdCol.setCellValueFactory(new PropertyValueFactory<>("transactionId")); txIdCol.setPrefWidth(70);
@@ -682,8 +790,8 @@ public class Main extends Application {
         borCol.setCellValueFactory(new PropertyValueFactory<>("borrowDate"));
         TableColumn<Transaction,String> dueCol = new TableColumn<>("Due Date");
         dueCol.setCellValueFactory(new PropertyValueFactory<>("dueDate"));
-        table.getColumns().addAll(txIdCol, bookCol, memCol, borCol, dueCol, statusCol());
-        table.setItems(FXCollections.observableArrayList(transactionDAO.getActiveTransactions()));
+        table.getColumns().addAll(List.of(txIdCol, bookCol, memCol, borCol, dueCol, statusCol()));
+        loadRows(table, () -> transactionDAO.getActiveTransactions());
         table.setOnMouseClicked(e -> {
             Transaction sel = table.getSelectionModel().getSelectedItem();
             if (sel != null) {
@@ -711,7 +819,7 @@ public class Main extends Application {
 
         TableView<Fine> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(table, Priority.ALWAYS);
         TableColumn<Fine,Integer> fineIdCol = new TableColumn<>("Fine ID");
         fineIdCol.setCellValueFactory(new PropertyValueFactory<>("fineId")); fineIdCol.setPrefWidth(75);
@@ -725,16 +833,20 @@ public class Main extends Application {
         amtCol.setCellValueFactory(new PropertyValueFactory<>("amount")); amtCol.setPrefWidth(110);
         TableColumn<Fine,String> paidCol = new TableColumn<>("Paid");
         paidCol.setCellValueFactory(new PropertyValueFactory<>("paid")); paidCol.setPrefWidth(80);
-        table.getColumns().addAll(fineIdCol, txCol2, memCol, bookCol, amtCol, paidCol);
-        table.setItems(FXCollections.observableArrayList(transactionDAO.getUnpaidFines()));
+        table.getColumns().addAll(List.of(fineIdCol, txCol2, memCol, bookCol, amtCol, paidCol));
+        loadRows(table, () -> transactionDAO.getUnpaidFines());
 
-        refreshBtn.setOnAction(e -> table.setItems(FXCollections.observableArrayList(transactionDAO.getUnpaidFines())));
+        refreshBtn.setOnAction(e -> loadRows(table, () -> transactionDAO.getUnpaidFines()));
         paidBtn.setOnAction(e -> {
             Fine sel = table.getSelectionModel().getSelectedItem();
             if (sel != null) {
-                transactionDAO.markFinePaid(sel.getFineId());
-                setStatus(status, "✅  Fine marked as paid!", true);
-                table.setItems(FXCollections.observableArrayList(transactionDAO.getUnpaidFines()));
+                try {
+                    transactionDAO.markFinePaid(sel.getFineId());
+                    setStatus(status, "✅  Fine marked as paid!", true);
+                    loadRows(table, () -> transactionDAO.getUnpaidFines());
+                } catch (DatabaseException ex) {
+                    setStatus(status, ex.getMessage(), false);
+                }
             } else setStatus(status, "⚠  Select a fine first.", false);
         });
 
@@ -754,7 +866,7 @@ public class Main extends Application {
         overdueTitle.setTextFill(Color.web("#B91C1C"));
         TableView<Transaction> overdueTable = new TableView<>();
         overdueTable.setStyle("-fx-background-color:white;");
-        overdueTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        overdueTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         overdueTable.setPrefHeight(200);
         TableColumn<Transaction,Integer> ovTxCol = new TableColumn<>("TX ID");
         ovTxCol.setCellValueFactory(new PropertyValueFactory<>("transactionId")); ovTxCol.setPrefWidth(70);
@@ -764,15 +876,15 @@ public class Main extends Application {
         ovMemCol.setCellValueFactory(new PropertyValueFactory<>("memberName"));
         TableColumn<Transaction,String> ovDueCol = new TableColumn<>("Due Date");
         ovDueCol.setCellValueFactory(new PropertyValueFactory<>("dueDate"));
-        overdueTable.getColumns().addAll(ovTxCol, ovBookCol, ovMemCol, ovDueCol, daysOverdueCol());
-        overdueTable.setItems(FXCollections.observableArrayList(transactionDAO.getOverdueTransactions()));
+        overdueTable.getColumns().addAll(List.of(ovTxCol, ovBookCol, ovMemCol, ovDueCol, daysOverdueCol()));
+        loadRows(overdueTable, () -> transactionDAO.getOverdueTransactions());
 
         Label invTitle = new Label("📚  Book Inventory");
         invTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 14));
         invTitle.setTextFill(Color.web("#0D1B6E"));
         TableView<Book> invTable = new TableView<>();
         invTable.setStyle("-fx-background-color:white;");
-        invTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        invTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         invTable.setPrefHeight(220);
         TableColumn<Book,Integer> invIdCol = new TableColumn<>("ID");
         invIdCol.setCellValueFactory(new PropertyValueFactory<>("bookId")); invIdCol.setPrefWidth(55);
@@ -786,15 +898,15 @@ public class Main extends Application {
         invTotCol.setCellValueFactory(new PropertyValueFactory<>("totalCopies")); invTotCol.setPrefWidth(65);
         TableColumn<Book,Integer> invAvCol = new TableColumn<>("Available");
         invAvCol.setCellValueFactory(new PropertyValueFactory<>("availableCopies")); invAvCol.setPrefWidth(85);
-        invTable.getColumns().addAll(invIdCol, invTitleCol, invAuthCol, invCatCol, invTotCol, invAvCol);
-        invTable.setItems(FXCollections.observableArrayList(bookDAO.getAllBooks()));
+        invTable.getColumns().addAll(List.of(invIdCol, invTitleCol, invAuthCol, invCatCol, invTotCol, invAvCol));
+        loadRows(invTable, () -> bookDAO.getAllBooks());
 
         Label memTitle = new Label("👥  All Members");
         memTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 14));
         memTitle.setTextFill(Color.web("#0D1B6E"));
         TableView<Member> memTable = new TableView<>();
         memTable.setStyle("-fx-background-color:white;");
-        memTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        memTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         memTable.setPrefHeight(200);
         TableColumn<Member,Integer> mIdCol = new TableColumn<>("ID");
         mIdCol.setCellValueFactory(new PropertyValueFactory<>("memberId")); mIdCol.setPrefWidth(55);
@@ -806,8 +918,8 @@ public class Main extends Application {
         mTyCol.setCellValueFactory(new PropertyValueFactory<>("memberType")); mTyCol.setPrefWidth(90);
         TableColumn<Member,String> mDtCol = new TableColumn<>("Join Date");
         mDtCol.setCellValueFactory(new PropertyValueFactory<>("joinDate")); mDtCol.setPrefWidth(110);
-        memTable.getColumns().addAll(mIdCol, mNmCol, mEmCol, mTyCol, mDtCol);
-        memTable.setItems(FXCollections.observableArrayList(memberDAO.getAllMembers()));
+        memTable.getColumns().addAll(List.of(mIdCol, mNmCol, mEmCol, mTyCol, mDtCol));
+        loadRows(memTable, () -> memberDAO.getAllMembers());
 
         VBox layout = new VBox(14, title, overdueTitle, overdueTable, invTitle, invTable, memTitle, memTable);
         layout.setPadding(new Insets(24));
@@ -824,7 +936,7 @@ public class Main extends Application {
         title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 15));
         title.setTextFill(Color.web("#0D1B6E"));
         TableView<Transaction> table = new TableView<>();
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(table, Priority.ALWAYS);
         TableColumn<Transaction,Integer> txIdCol = new TableColumn<>("TX ID");
         txIdCol.setCellValueFactory(new PropertyValueFactory<>("transactionId")); txIdCol.setPrefWidth(70);
@@ -838,8 +950,8 @@ public class Main extends Application {
         retCol.setCellValueFactory(new PropertyValueFactory<>("returnDate"));
         TableColumn<Transaction,String> stCol = new TableColumn<>("Status");
         stCol.setCellValueFactory(new PropertyValueFactory<>("status"));
-        table.getColumns().addAll(txIdCol, bookCol, borCol, dueCol, retCol, stCol);
-        table.setItems(FXCollections.observableArrayList(transactionDAO.getMemberHistory(member.getMemberId())));
+        table.getColumns().addAll(List.of(txIdCol, bookCol, borCol, dueCol, retCol, stCol));
+        loadRows(table, () -> transactionDAO.getMemberHistory(member.getMemberId()));
         VBox layout = new VBox(14, title, table);
         layout.setPadding(new Insets(20));
         layout.setStyle("-fx-background-color:#F1F5F9;");
@@ -848,8 +960,8 @@ public class Main extends Application {
         popup.show();
     }
 
-    private void refreshBooks(TableView<Book> t) { t.setItems(FXCollections.observableArrayList(bookDAO.getAllBooks())); }
-    private void refreshMembers(TableView<Member> t) { t.setItems(FXCollections.observableArrayList(memberDAO.getAllMembers())); }
+    private void refreshBooks(TableView<Book> t) { loadRows(t, () -> bookDAO.getAllBooks()); }
+    private void refreshMembers(TableView<Member> t) { loadRows(t, () -> memberDAO.getAllMembers()); }
     private void setStatus(Label l, String msg, boolean ok) { l.setText(msg); l.setTextFill(ok ? Color.web("#15803D") : Color.web("#DC2626")); }
 
     private void setActive(Button btn) {

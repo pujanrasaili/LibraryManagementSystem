@@ -4,32 +4,73 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-public class DatabaseConnection {
+public final class DatabaseConnection {
 
     private static DatabaseConnection instance;
-    private Connection connection;
+    private final Connection connection;
 
-    private static final String URL      = "jdbc:mysql://localhost:3306/library_db";
-    private static final String USER     = "root";
-    private static final String PASSWORD = "***REMOVED***";
+    @FunctionalInterface
+    interface ConnectionFactory {
+        Connection open() throws SQLException;
+    }
 
-    private DatabaseConnection() {
-        try {
-            connection = DriverManager.getConnection(URL, USER, PASSWORD);
-            System.out.println("✅ Database connected successfully.");
-        } catch (SQLException e) {
-            System.out.println("❌ Connection failed: " + e.getMessage());
-        }
+    private DatabaseConnection(Connection connection) {
+        this.connection = connection;
+    }
+
+    public static Connection openConnection() throws SQLException {
+        String url = requireEnvironmentVariable("LIBRARY_DB_URL");
+        String user = requireEnvironmentVariable("LIBRARY_DB_USER");
+        String password = requireEnvironmentVariable("LIBRARY_DB_PASSWORD");
+
+        return DriverManager.getConnection(url, user, password);
     }
 
     public static DatabaseConnection getInstance() {
+        return getInstance(DatabaseConnection::openConnection);
+    }
+
+    static synchronized DatabaseConnection getInstance(
+            ConnectionFactory factory) {
+
         if (instance == null) {
-            instance = new DatabaseConnection();
+            try {
+                instance = new DatabaseConnection(factory.open());
+            } catch (SQLException e) {
+                throw new DatabaseException(
+                        "Unable to connect to the library database.", e);
+            }
         }
+
         return instance;
     }
 
     public Connection getConnection() {
         return connection;
+    }
+
+    public static synchronized void closeSharedConnection() {
+        if (instance == null) {
+            return;
+        }
+
+        try {
+            instance.connection.close();
+            instance = null;
+        } catch (SQLException e) {
+            throw new DatabaseException(
+                    "Unable to close the library database connection.", e);
+        }
+    }
+
+    private static String requireEnvironmentVariable(String name) {
+        String value = System.getenv(name);
+
+        if (value == null || value.isBlank()) {
+            throw new DatabaseException(
+                    "Missing required environment variable: " + name);
+        }
+
+        return value;
     }
 }

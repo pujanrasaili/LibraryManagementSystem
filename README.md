@@ -1,82 +1,142 @@
-# Digital Library Management System
+# LibraryPro - Digital Library Management System
 
-A desktop Library Management System built with Java, JavaFX, and MySQL as part of the OOP Architecture and Implementation assignment (Week 9) for CIS096-1 at the University of Bedfordshire.
+A JavaFX desktop application for managing library books, members,
+borrowing, returns, overdue loans and fines.
 
-## Project Overview
-
-This system helps librarians manage books, members, borrowing transactions, and fine collections through a modern and user-friendly JavaFX interface.
+Originally developed as an object-oriented programming coursework
+project and subsequently extended to improve reliability,
+maintainability and database consistency.
 
 ## Features
 
--  **Librarian Login** — Secure authentication system
--  **Book Management** — Add, Edit, Delete, Search books
--  **Member Management** — Register Student, Faculty, Public members
--  **Issue Book** — Issue books with automatic due date calculation
--  **Return Book** — Process returns with automatic fine calculation
--  **Fine Management** — Track and mark fines as paid
--  **Reports** — View overdue books, inventory, and member lists
--  **Dashboard** — Real-time stats and active borrowings
+- Library dashboard and borrowing statistics
+- Book management and inventory tracking
+- Member registration and management
+- Book searching and member borrowing history
+- Book issuing and returning
+- Automatic due-date and overdue-fine calculation
+- Fine payment recording
+- Overdue, inventory and membership reports
+- Input validation and database error handling
 
-## Project Structure
-```
-src/
-└── com/library/
-    ├── controller/    → Main.java (JavaFX UI)
-    ├── dao/           → BookDAO, MemberDAO, TransactionDAO
-    ├── db/            → DatabaseConnection (Singleton), DatabaseException
-    ├── model/         → Book, Member, Transaction, Fine
-    └── util/          → AlertUtil
-```
+## Technology Stack
 
-## Technologies Used
+- Java 21
+- JavaFX
+- MySQL
+- JDBC
+- Maven
+- JUnit 5
+- H2 for automated database tests
 
-- **Language:** Java 25
-- **UI Framework:** JavaFX 21
-- **Database:** MySQL
-- **Connectivity:** JDBC
-- **IDE:** IntelliJ IDEA
-- **Version Control:** Git & GitHub
+## Architecture
 
-## OOP Concepts Applied
+The application separates its responsibilities into packages:
 
-| Concept | Implementation |
-|---|---|
-| Encapsulation | Private fields with getters/setters in all model classes |
-| Inheritance | DatabaseException extends RuntimeException |
-| Abstraction | DatabaseConnection hides connection complexity |
-| Singleton Pattern | DatabaseConnection.getInstance() |
-| DAO Pattern | Separate DAO classes for each entity |
-| Polymorphism | getLoanDays() and getFinePerDay() in Member class |
+| Package | Responsibility |
+| --- | --- |
+| controller | JavaFX interface and event handling |
+| dao | Database queries and persistence |
+| db | Database connections and exceptions |
+| model | Domain objects and loan policies |
+| util | Input validation and interface utilities |
 
-## Loan & Fine Policy
+## Loan Policies
 
-| Member Type | Loan Period | Fine per Day |
-|---|---|---|
-| Student | 14 days | £5 |
-| Faculty | 30 days | £3 |
-| Public | 7 days | £10 |
+| Member type | Loan period | Daily overdue fine |
+| --- | --- | --- |
+| Student | 14 days | GBP 5 |
+| Faculty | 30 days | GBP 3 |
+| Public | 7 days | GBP 10 |
+
+## Requirements
+
+- JDK 21
+- Apache Maven
+- MySQL Server
 
 ## Database Setup
+
+Create a dedicated development database in MySQL:
+
 ```sql
-CREATE DATABASE library_db;
-USE library_db;
--- Run the SQL scripts to create tables:
--- books, members, transactions, fines
+CREATE DATABASE librarypro_dev;
+USE librarypro_dev;
 ```
 
-## How to Run
+Execute `database/schema.sql` in the selected database.
 
-1. Clone the repository
-2. Open in IntelliJ IDEA
-3. Add JavaFX 21 SDK and MySQL Connector JAR to libraries
-4. Set VM options: `--module-path /path/to/javafx/lib --add-modules javafx.controls,javafx.fxml`
-5. Create `library_db` database in MySQL
-6. Run `Main.java`
-7. Login with: **admin / library123**
+The schema creates the books, members, transactions and fines tables.
+
+Configure a dedicated MySQL account with the access required by
+the application.
+
+Set the database configuration in PowerShell:
+
+```powershell
+$env:LIBRARY_DB_URL = "jdbc:mysql://localhost:3306/librarypro_dev"
+$env:LIBRARY_DB_USER = "library_user"
+
+$securePassword = Read-Host "MySQL password" -AsSecureString
+
+$env:LIBRARY_DB_PASSWORD = (
+    New-Object System.Management.Automation.PSCredential(
+        $env:LIBRARY_DB_USER, $securePassword
+    )
+).GetNetworkCredential().Password
+```
+
+Replace the example username with your configured MySQL account.
+
+Database credentials must not be committed to source control.
+
+## Running the Application
+
+```powershell
+mvn javafx:run
+```
+
+The login screen provides a demonstration account intended for
+local educational use.
+
+## Running Tests
+
+```powershell
+mvn clean test
+```
+
+The automated test suite covers:
+
+- Loan periods and fine calculations
+- Book and member input validation
+- Database connection lifecycle
+- Database queries and operation failures
+- Atomic borrowing and returning
+- Transaction rollback
+- Duplicate return prevention
+- Inventory consistency
+
+Automated database tests use H2. Core application workflows
+have also been manually verified against MySQL.
+
+## Reliability Improvements
+
+Borrowing and returning operations use database transactions to
+maintain consistency between borrowing records, inventory and fines.
+
+Failed transactional operations are rolled back. Input validation
+and explicit database error handling reduce invalid data and
+misleading application results.
+
+## Known Limitations
+
+- Authentication is intended for demonstration, not production use.
+- Automated database testing does not replace MySQL-specific testing.
+- Newer JDK versions may produce JavaFX compatibility warnings.
 
 ## Author
 
-**Pujan Rasaili**
-Student ID: 2528898
+Pujan Rasaili
+
+BSc (Hons) Software Engineering
 University of Bedfordshire
-Unit: CIS096-1 — Principles of Programming and Data Structures

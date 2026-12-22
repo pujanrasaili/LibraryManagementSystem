@@ -1,80 +1,122 @@
 package com.library.dao;
 
+import com.library.util.InputValidator;
+
 import com.library.model.Book;
 import com.library.db.DatabaseConnection;
+import com.library.db.DatabaseException;
 
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
 public class BookDAO {
-    private Connection conn;
+    private final Connection conn;
 
     public BookDAO() {
-        conn = DatabaseConnection.getInstance().getConnection();
+        this(DatabaseConnection.getInstance().getConnection());
+    }
+
+    BookDAO(Connection connection) {
+        this.conn = connection;
     }
 
     public void addBook(Book book) {
+        InputValidator.validateBook(book);
+        if (book.getTotalCopies() < 0) {
+            throw new IllegalArgumentException(
+                    "Total copies cannot be negative.");
+        }
+
+        if (book.getAvailableCopies() != book.getTotalCopies()) {
+            throw new IllegalArgumentException(
+                    "All copies of a new book must be available.");
+        }
+
         try {
             String sql = "INSERT INTO books (isbn, title, author, category, total_copies, available_copies) VALUES (?,?,?,?,?,?)";
-            PreparedStatement ps = conn.prepareStatement(sql);
-            ps.setString(1, book.getIsbn());
-            ps.setString(2, book.getTitle());
-            ps.setString(3, book.getAuthor());
-            ps.setString(4, book.getCategory());
-            ps.setInt(5, book.getTotalCopies());
-            ps.setInt(6, book.getAvailableCopies());
-            ps.executeUpdate();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, book.getIsbn());
+                ps.setString(2, book.getTitle());
+                ps.setString(3, book.getAuthor());
+                ps.setString(4, book.getCategory());
+                ps.setInt(5, book.getTotalCopies());
+                ps.setInt(6, book.getAvailableCopies());
+                if (ps.executeUpdate() != 1) {
+                    throw new DatabaseException("No book was added.");
+                }
+            }
         } catch (SQLException e) {
-            System.out.println("Error adding book: " + e.getMessage());
+            throw new DatabaseException("Unable to add book.", e);
         }
     }
 
     public void updateBook(Book book) {
+        InputValidator.validateBook(book);
+        if (book.getTotalCopies() < 0) {
+            throw new IllegalArgumentException(
+                    "Total copies cannot be negative.");
+        }
+
         try {
-            String sql = "UPDATE books SET isbn=?, title=?, author=?, category=?, total_copies=?, available_copies=? WHERE book_id=?";
-            PreparedStatement ps = conn.prepareStatement(sql);
-            ps.setString(1, book.getIsbn());
-            ps.setString(2, book.getTitle());
-            ps.setString(3, book.getAuthor());
-            ps.setString(4, book.getCategory());
-            ps.setInt(5, book.getTotalCopies());
-            ps.setInt(6, book.getAvailableCopies());
-            ps.setInt(7, book.getBookId());
-            ps.executeUpdate();
+            String sql = "UPDATE books SET isbn=?, title=?, author=?, category=?, "
+                    + "available_copies=available_copies+(?-total_copies), "
+                    + "total_copies=? WHERE book_id=? "
+                    + "AND available_copies>=0 "
+                    + "AND available_copies<=total_copies "
+                    + "AND ?>=total_copies-available_copies";
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, book.getIsbn());
+                ps.setString(2, book.getTitle());
+                ps.setString(3, book.getAuthor());
+                ps.setString(4, book.getCategory());
+                ps.setInt(5, book.getTotalCopies());
+                ps.setInt(6, book.getTotalCopies());
+                ps.setInt(7, book.getBookId());
+                ps.setInt(8, book.getTotalCopies());
+                if (ps.executeUpdate() != 1) {
+                    throw new DatabaseException(
+                            "Book cannot be updated. Check stock and borrowed copies.");
+                }
+            }
         } catch (SQLException e) {
-            System.out.println("Error updating book: " + e.getMessage());
+            throw new DatabaseException("Unable to update book.", e);
         }
     }
 
     public void deleteBook(int bookId) {
         try {
             String sql = "DELETE FROM books WHERE book_id=?";
-            PreparedStatement ps = conn.prepareStatement(sql);
-            ps.setInt(1, bookId);
-            ps.executeUpdate();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, bookId);
+                if (ps.executeUpdate() != 1) {
+                    throw new DatabaseException("Book no longer exists.");
+                }
+            }
         } catch (SQLException e) {
-            System.out.println("Error deleting book: " + e.getMessage());
+            throw new DatabaseException("Unable to delete book. Related borrowing records may exist.", e);
         }
     }
 
     public List<Book> getAllBooks() {
         List<Book> books = new ArrayList<>();
         try {
-            ResultSet rs = conn.createStatement().executeQuery("SELECT * FROM books");
-            while (rs.next()) {
-                books.add(new Book(
-                        rs.getInt("book_id"),
-                        rs.getString("isbn"),
-                        rs.getString("title"),
-                        rs.getString("author"),
-                        rs.getString("category"),
-                        rs.getInt("total_copies"),
-                        rs.getInt("available_copies")
-                ));
+            try (Statement statement = conn.createStatement();
+                 ResultSet rs = statement.executeQuery("SELECT * FROM books")) {
+                while (rs.next()) {
+                    books.add(new Book(
+                            rs.getInt("book_id"),
+                            rs.getString("isbn"),
+                            rs.getString("title"),
+                            rs.getString("author"),
+                            rs.getString("category"),
+                            rs.getInt("total_copies"),
+                            rs.getInt("available_copies")
+                    ));
+                }
             }
         } catch (SQLException e) {
-            System.out.println("Error fetching books: " + e.getMessage());
+            throw new DatabaseException("Unable to load books.", e);
         }
         return books;
     }
@@ -90,66 +132,60 @@ public class BookDAO {
                 default         -> "title";
             };
             String sql = "SELECT * FROM books WHERE " + col + " LIKE ?";
-            PreparedStatement ps = conn.prepareStatement(sql);
-            ps.setString(1, "%" + keyword + "%");
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                books.add(new Book(
-                        rs.getInt("book_id"),
-                        rs.getString("isbn"),
-                        rs.getString("title"),
-                        rs.getString("author"),
-                        rs.getString("category"),
-                        rs.getInt("total_copies"),
-                        rs.getInt("available_copies")
-                ));
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, "%" + keyword + "%");
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        books.add(new Book(
+                                rs.getInt("book_id"),
+                                rs.getString("isbn"),
+                                rs.getString("title"),
+                                rs.getString("author"),
+                                rs.getString("category"),
+                                rs.getInt("total_copies"),
+                                rs.getInt("available_copies")
+                        ));
+                    }
+                }
             }
         } catch (SQLException e) {
-            System.out.println("Error searching books: " + e.getMessage());
+            throw new DatabaseException("Unable to search books.", e);
         }
         return books;
     }
 
-    public void updateAvailableCopies(int bookId, int copies) {
-        try {
-            PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE books SET available_copies=? WHERE book_id=?");
-            ps.setInt(1, copies);
-            ps.setInt(2, bookId);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            System.out.println("Error updating copies: " + e.getMessage());
-        }
-    }
-
     public Book getBookById(int bookId) {
         try {
-            PreparedStatement ps = conn.prepareStatement("SELECT * FROM books WHERE book_id=?");
-            ps.setInt(1, bookId);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) {
-                return new Book(
-                        rs.getInt("book_id"),
-                        rs.getString("isbn"),
-                        rs.getString("title"),
-                        rs.getString("author"),
-                        rs.getString("category"),
-                        rs.getInt("total_copies"),
-                        rs.getInt("available_copies")
-                );
+            try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM books WHERE book_id=?")) {
+                ps.setInt(1, bookId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        return new Book(
+                                rs.getInt("book_id"),
+                                rs.getString("isbn"),
+                                rs.getString("title"),
+                                rs.getString("author"),
+                                rs.getString("category"),
+                                rs.getInt("total_copies"),
+                                rs.getInt("available_copies")
+                        );
+                    }
+                }
             }
         } catch (SQLException e) {
-            System.out.println("Error fetching book: " + e.getMessage());
+            throw new DatabaseException("Unable to load book.", e);
         }
         return null;
     }
 
     public int getTotalBooks() {
         try {
-            ResultSet rs = conn.createStatement().executeQuery("SELECT COUNT(*) FROM books");
-            if (rs.next()) return rs.getInt(1);
+            try (Statement statement = conn.createStatement();
+                 ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM books")) {
+                if (rs.next()) return rs.getInt(1);
+            }
         } catch (SQLException e) {
-            System.out.println("Error: " + e.getMessage());
+            throw new DatabaseException("Unable to count books.", e);
         }
         return 0;
     }
