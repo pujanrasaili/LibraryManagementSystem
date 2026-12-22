@@ -160,10 +160,19 @@ public class Main extends Application {
         HBox.setHgrow(rightPanel, Priority.ALWAYS);
         root.getChildren().addAll(leftPanel, rightPanel);
 
-        Scene scene = new Scene(root, 1000, 650);
-        primaryStage.setScene(scene);
-        primaryStage.show();
-        javafx.application.Platform.runLater(() -> primaryStage.setMaximized(true));
+        showScreen(root);
+    }
+
+    private void showScreen(javafx.scene.Parent root) {
+        if (primaryStage.getScene() == null) {
+            primaryStage.setScene(new Scene(root, 1200, 750));
+            primaryStage.show();
+
+            javafx.application.Platform.runLater(
+                    () -> primaryStage.setMaximized(true));
+        } else {
+            primaryStage.getScene().setRoot(root);
+        }
     }
 
     private void showMainApp() {
@@ -251,9 +260,7 @@ public class Main extends Application {
         setActive(dashBtn);
         showPage(content, this::buildDashboard);
 
-        Scene scene = new Scene(root, 1200, 750);
-        primaryStage.setScene(scene);
-        primaryStage.setMaximized(true);
+        showScreen(root);
     }
 
     private void showPage(
@@ -697,6 +704,8 @@ public class Main extends Application {
         form.add(issueBtn,           1, 4);
         VBox formCard = pageCard(formTitle, form, status);
 
+        TableView<Transaction> table = new TableView<>();
+
         issueBtn.setOnAction(e -> {
             try {
                 int bookId = Integer.parseInt(bookIdF.getText().trim());
@@ -706,12 +715,12 @@ public class Main extends Application {
                     setStatus(status, "Book issued successfully. Due date recorded.", true);
                     bookIdF.clear(); memberIdF.clear();
                     bookInfo.setText(""); memberInfo.setText("");
+                    loadRows(table, () -> transactionDAO.getActiveTransactions());
                 } else setStatus(status, "⚠  Book unavailable or member not found.", false);
             } catch (Exception ex) { setStatus(status, "⚠  Enter valid Book ID and Member ID.", false); }
         });
 
         Label activeTitle = sectionHeader("📋  Currently Borrowed Books");
-        TableView<Transaction> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPrefHeight(300);
@@ -751,6 +760,8 @@ public class Main extends Application {
         form.add(returnBtn,      1, 2);
         VBox formCard = pageCard(formTitle, form, status);
 
+        TableView<Transaction> table = new TableView<>();
+
         returnBtn.setOnAction(e -> {
             try {
                 int txId    = Integer.parseInt(txIdF.getText().trim());
@@ -759,11 +770,13 @@ public class Main extends Application {
                 else if (fine > 0) setStatus(status, "✅  Returned. Fine: £" + fine + " — Collect from member!", false);
                 else setStatus(status, "✅  Returned. No fine charged.", true);
                 txIdF.clear(); txInfo.setText("");
+                if (fine >= 0) {
+                    loadRows(table, () -> transactionDAO.getActiveTransactions());
+                }
             } catch (Exception ex) { setStatus(status, "⚠  Enter valid Transaction ID.", false); }
         });
 
         Label activeTitle = sectionHeader("📋  Click a Row to Select Transaction");
-        TableView<Transaction> table = new TableView<>();
         table.setStyle("-fx-background-color:white;");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPrefHeight(380);
