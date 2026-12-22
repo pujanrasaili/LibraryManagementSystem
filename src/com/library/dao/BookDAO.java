@@ -1,5 +1,7 @@
 package com.library.dao;
 
+import com.library.util.InputValidator;
+
 import com.library.model.Book;
 import com.library.db.DatabaseConnection;
 import com.library.db.DatabaseException;
@@ -20,6 +22,7 @@ public class BookDAO {
     }
 
     public void addBook(Book book) {
+        InputValidator.validateBook(book);
         if (book.getTotalCopies() < 0) {
             throw new IllegalArgumentException(
                     "Total copies cannot be negative.");
@@ -49,6 +52,7 @@ public class BookDAO {
     }
 
     public void updateBook(Book book) {
+        InputValidator.validateBook(book);
         if (book.getTotalCopies() < 0) {
             throw new IllegalArgumentException(
                     "Total copies cannot be negative.");

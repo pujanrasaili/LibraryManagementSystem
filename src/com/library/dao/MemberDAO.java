@@ -1,5 +1,7 @@
 package com.library.dao;
 
+import com.library.util.InputValidator;
+
 import com.library.db.DatabaseConnection;
 import com.library.db.DatabaseException;
 import com.library.model.Member;
@@ -20,6 +22,7 @@ public class MemberDAO {
     }
 
     public void addMember(Member member) {
+        InputValidator.validateNewMember(member);
         try {
             String sql = "INSERT INTO members (name, email, phone, member_type, join_date) VALUES (?,?,?,?,?)";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -38,6 +41,7 @@ public class MemberDAO {
     }
 
     public void updateMember(Member member) {
+        InputValidator.validateMember(member);
         try {
             String sql = "UPDATE members SET name=?, email=?, phone=?, member_type=? WHERE member_id=?";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
