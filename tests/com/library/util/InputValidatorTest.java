@@ -214,4 +214,81 @@ class InputValidatorTest {
         assertThrows(IllegalArgumentException.class,
                 () -> InputValidator.validateNewMember(m));
     }
+
+    @Test
+    void acceptsBookAtFieldLengthLimits() {
+        Book b = book();
+        b.setIsbn("1".repeat(20));
+        b.setTitle("a".repeat(100));
+        b.setAuthor("a".repeat(100));
+        b.setCategory("a".repeat(50));
+
+        assertDoesNotThrow(() ->
+                InputValidator.validateBook(b));
+    }
+
+    @Test
+    void acceptsMemberAtNameAndEmailLengthLimits() {
+        Member m = member();
+        m.setName("a".repeat(100));
+        m.setEmail("a".repeat(40) + "@" +
+                "b".repeat(55) + ".com");
+
+        assertDoesNotThrow(() ->
+                InputValidator.validateMember(m));
+    }
+
+    @Test
+    void acceptsSevenDigitPhone() {
+        Member m = member();
+        m.setPhone("1234567");
+
+        assertDoesNotThrow(() ->
+                InputValidator.validateMember(m));
+    }
+
+    @Test
+    void acceptsFifteenDigitPhone() {
+        Member m = member();
+        m.setPhone("+123456789012345");
+
+        assertDoesNotThrow(() ->
+                InputValidator.validateMember(m));
+    }
+
+    @Test
+    void rejectsSixteenDigitPhone() {
+        Member m = member();
+        m.setPhone("1234567890123456");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> InputValidator.validateMember(m));
+    }
+
+    @Test
+    void acceptsPhoneAtMaximumFieldLength() {
+        Member m = member();
+        m.setPhone("+123 (456) 789-01234");
+
+        assertDoesNotThrow(() ->
+                InputValidator.validateMember(m));
+    }
+
+    @Test
+    void rejectsPhoneOverMaximumFieldLength() {
+        Member m = member();
+        m.setPhone("+123 (456) 789-012345");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> InputValidator.validateMember(m));
+    }
+
+    @Test
+    void rejectsNullMemberType() {
+        Member m = member();
+        m.setMemberType(null);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> InputValidator.validateMember(m));
+    }
 }
